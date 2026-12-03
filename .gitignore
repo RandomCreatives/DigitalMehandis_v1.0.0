@@ -52,3 +52,5 @@ Thumbs.db
 # Rate extraction working files
 backend/test_database.db
 backend/local_test.db
+backend/cli_test.db
+backend/tmp_import.db

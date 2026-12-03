@@ -3,7 +3,7 @@ Phase 2 — Cost Engine: Government Direct Cost Library + Rate Matching + Pricin
 """
 import uuid
 from datetime import datetime, timezone
-from sqlalchemy import String, Boolean, Integer, Text, ForeignKey, DateTime, Float
+from sqlalchemy import JSON, String, Boolean, Date, Integer, Text, ForeignKey, DateTime, Float
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
@@ -28,9 +28,17 @@ class RateSource(Base):
     cost_type: Mapped[str] = mapped_column(String(50), default="DIRECT_COST")
     currency: Mapped[str] = mapped_column(String(10), default="ETB")
     source_file_path: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    #: Publication date of the booklet this set was extracted from. Answers
+    #: "why did this number change?" -- a rate set without a date is folklore.
+    source_date: Mapped[datetime | None] = mapped_column(Date, nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     is_official: Mapped[bool] = mapped_column(Boolean, default=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    #: A tender priced on this set must never silently repoint to the next
+    #: quarter. Locking is one-way: unlock requires an explicit admin action.
+    is_locked: Mapped[bool] = mapped_column(Boolean, default=False)
+    locked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    locked_reason: Mapped[str | None] = mapped_column(String(255), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
@@ -67,6 +75,12 @@ class RateItem(Base):
     fiscal_year: Mapped[str | None] = mapped_column(String(50), nullable=True)
     source_page: Mapped[int | None] = mapped_column(Integer, nullable=True)
     confidence: Mapped[float] = mapped_column(Float, default=1.0)
+    #: Which extraction/repair steps produced this amount, e.g.
+    #: ["'I'->'1'", "space used as decimal point"]. Auditable provenance.
+    # none_as_null: Python None must store as SQL NULL, not the JSON literal
+    # "null" -- otherwise `repairs IS NOT NULL` is true for every row.
+    repairs: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
+    source_file: Mapped[str | None] = mapped_column(String(255), nullable=True)
     is_verified: Mapped[bool] = mapped_column(Boolean, default=False)
     verified_by: Mapped[str | None] = mapped_column(String(255), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)

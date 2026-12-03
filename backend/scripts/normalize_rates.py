@@ -390,6 +390,9 @@ def main() -> int:
                         help="exit 1 if any row still needs human review")
     parser.add_argument("--report-only", action="store_true",
                         help="print the summary without writing files")
+    parser.add_argument("--cross-check-formats", action="store_true",
+                        help="also read the lossy JSON exports and compare them "
+                             "against the CSVs (diagnostic; never used as a source)")
     args = parser.parse_args()
 
     rows: list[RateRow] = []
@@ -397,16 +400,21 @@ def main() -> int:
         if path.parent == OUT_DIR:
             continue
         rows.extend(read_csv(path))
-    for path in sorted(RATES_DIR.glob("*.json")):
-        if path.parent == OUT_DIR:
-            continue
-        rows.extend(read_json(path))
+    # The JSON exports are lossy -- every one has fewer rows than its CSV
+    # twin (77 vs 79, 87 vs 88, 41 vs 43). They are used only by --cross-check
+    # to prove the conversion, never as a source of truth.
+    if args.cross_check_formats:
+        for path in sorted(RATES_DIR.glob("*.json")):
+            if path.parent == OUT_DIR:
+                continue
+            rows.extend(read_json(path))
 
     if not rows:
         print("No rate files found in", RATES_DIR, file=sys.stderr)
         return 2
 
-    cross_check(rows)
+    if args.cross_check_formats:
+        cross_check(rows)
     flag_outliers(rows)
     summarise(rows)
 

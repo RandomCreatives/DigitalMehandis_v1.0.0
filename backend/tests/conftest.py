@@ -79,6 +79,16 @@ async def setup_test_db():
 
 
 @pytest_asyncio.fixture
+async def app_engine():
+    """The engine the test database was created on.
+
+    Exposed so service-level tests can build their own session without going
+    through the HTTP client.
+    """
+    return app.state.test_engine
+
+
+@pytest_asyncio.fixture
 async def db_session():
     session_factory = async_sessionmaker(app.state.test_engine, expire_on_commit=False)
     async with session_factory() as session:
