@@ -46,6 +46,28 @@ Record all of the following before copying or adapting ET code:
 
 Third-party components remain under their own licenses and must not be relicensed as Digital Mehandis original code. If permission cannot be confirmed, any replacement must be implemented independently without copying ET expression, assets, or embedded data.
 
+## Addendum 2026-12-21 — second Drive copy reviewed; clean-room beam POC
+
+A newer Drive copy of `index.html` (file ID `1mm-lQn0VAbOvgkD_SGvJgsoQu3ngQCWu`,
+Drive-reported size 3,243,487 bytes, MD5 `e84ceb26e2b5a3b89057c1518110f6e6`)
+was downloaded for read-only review: 3,246,672 bytes, SHA-256
+`59083431f49e8230f19ca6ddc25a3327bbbcf509280c21c1b4614e3c80db999e`, 26,425
+lines, largest inline script 2,503,237 characters, and the largest script
+fails `node --check` (`function undefined {`). Full assessment:
+`docs/ET_STRUCTURAL_REVIEW.md`.
+
+**Status remains: no ET Detail code has been imported.** To integrate the
+Structural beam workflow without ET-derived code, Digital Mehandis now
+contains an independent clean-room implementation
+(`backend/app/utils/beam_detailing.py`, the BBS `beam-detailing` endpoints,
+a `CLOSED_LINK` shape in the existing `BBSCalculator`, typed drawing/DXF
+output via the project's existing `ezdxf` dependency, and the Beam Detailing
+panel). It was written from the feature requirements and Digital Mehandis's
+existing BBS and QS-review suggestion workflow only. It copies no ET expression,
+identifiers, assets, embedded data, sample projects, or branding, and it does
+not use ET's WebAssembly module or custom export writers. The permission
+requirements above still apply in full before any ET-derived extraction.
+
 ## Import checklist
 
 Every future imported component should add an entry containing:

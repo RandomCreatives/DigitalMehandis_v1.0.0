@@ -79,7 +79,7 @@ export interface TakeoffItemCreate {
 }
 
 // ── BBS ───────────────────────────────────────────────────────────────────────
-export type BarShape = "STRAIGHT" | "L_SHAPE" | "HOOK" | "U_SHAPE" | "SPIRAL";
+export type BarShape = "STRAIGHT" | "L_SHAPE" | "HOOK" | "U_SHAPE" | "SPIRAL" | "CLOSED_LINK";
 
 export interface BBSBar {
   id: string;
@@ -121,6 +121,65 @@ export interface CuttingListItem {
   cutting_length_m: number;
   total_qty: number;
   total_weight_kg: number;
+}
+
+// ── Beam detailing (Structural POC) ───────────────────────────────────────────
+export interface BeamDetailingRequest {
+  member_name: string;
+  clear_span_m: number;
+  width_mm: number;
+  depth_mm: number;
+  cover_mm: number;
+  bottom_bar_diameter_mm: number;
+  bottom_bar_count: number;
+  top_bar_diameter_mm: number;
+  top_bar_count: number;
+  stirrup_diameter_mm: number;
+  stirrup_spacing_mm: number;
+  section?: Section;
+  standard?: string;
+}
+
+export interface BeamBarLine {
+  role: "BOTTOM" | "TOP" | "STIRRUP" | string;
+  bar_diameter_mm: number;
+  quantity: number;
+  bar_shape: BarShape;
+  clear_length_m: number;
+  hook_length_mm: number;
+  perimeter_mm: number | null;
+  cutting_length_m: number;
+  weight_per_unit_kg: number;
+  total_weight_kg: number;
+  lap_length_mm: number | null;
+}
+
+export interface DrawingPrimitive {
+  type: "rect" | "line" | "text" | string;
+  x1: number;
+  y1: number;
+  x2: number | null;
+  y2: number | null;
+  text: string | null;
+  role: string | null;
+}
+
+export interface BeamDetailing {
+  member_name: string;
+  clear_span_m: number;
+  width_mm: number;
+  depth_mm: number;
+  cover_mm: number;
+  section: string;
+  standard: string;
+  lines: BeamBarLine[];
+  total_weight_kg: number;
+  stirrup_count: number;
+  stirrup_positions_mm: number[];
+  warnings: string[];
+  drawing: { width: number; height: number; primitives: DrawingPrimitive[] };
+  dxf_content: string;
+  disclaimer: string;
 }
 
 // ── BOQ ───────────────────────────────────────────────────────────────────────
