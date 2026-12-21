@@ -10,10 +10,9 @@ one BOQ/pricing/export pipeline):
 
 | Order | Discipline | Status / notes |
 |---|---|---|
-| 1 | **Structural** | Being tested separately first. ET Detail (Biruk's project) is the specialist reference; see `docs/ET_STRUCTURAL_REVIEW.md` and `docs/CODE_PROVENANCE.md`. First slice: clean-room beam detailing → BBS → QS review. Columns/slabs/stairs follow only after QS validation of the beam flow. |
-| 2 | **Electrical** | Currently in progress. Same pattern as Structural: specialist inputs → calculated quantities → PENDING suggestions → QS review → BOQ/pricing. |
+| 1 | **Architectural + Structural (together, simultaneously)** | Developed and tested together because they reference the same thing for most part: the same drawings, levels, grids, walls, columns, beams, slabs, and openings. Architectural measurement rules (wall/opening/room/finish quantities) and Structural rules (element takeoff + reinforcement detailing/BBS) are built against that shared geometry from the start, instead of duplicating references later. ET Detail (Biruk's project) is the Structural specialist reference; see `docs/ET_STRUCTURAL_REVIEW.md` and `docs/CODE_PROVENANCE.md`. First Structural slice: clean-room beam detailing → BBS → QS review. Columns/slabs/stairs follow only after QS validation of the beam flow. Reinforcement/BBS calculations stay Structural-only. |
+| 2 | **Electrical** | Currently in progress. Same pattern: specialist inputs → calculated quantities → PENDING suggestions → QS review → BOQ/pricing, referencing the same shared geometry where applicable. |
 | 3 | **Sanitary** | Next, after Electrical. Same pattern again (fixtures/pipework takeoff). |
-| 4 | **Architectural** | Wall/opening/room/finish measurement rules (reinforcement stays Structural-only). |
 | Final | **One comprehensive Digital Mehandis project** | Architectural · Structural · Electrical · Sanitary in one project shell, sharing drawings upload, quantity review, BOQ, rates/pricing, and exports. |
 
 **Integration rule:** specialist logic lives *inside* each discipline;
@@ -21,6 +20,17 @@ governance stays *shared* — authentication/project ownership, drawing
 categories, PENDING→reviewed suggestions, audit logs, BOQ/pricing, and
 exports are never re-implemented per discipline. Each discipline slice must
 pass its own hand-checked calculation examples before it is combined.
+
+**Architectural + Structural rule:** because both disciplines reference the
+same building geometry, they share one referenced model — drawings, levels,
+grids, walls, columns, beams, slabs, and openings are captured once and
+referenced by both. What stays separate is the *measurement rule set* and
+the quantity classification: Architectural produces wall/opening/room/finish
+quantities (`discipline = ARCHITECTURAL`), Structural produces element and
+reinforcement quantities (`discipline = STRUCTURAL`, the only place BBS
+calculations live). Shared references, separate rules, one review pipeline —
+so a wall measured once can feed architectural finishes and structural
+element checks without being entered or interpreted twice.
 
 ## UX principles (adopted for all disciplines and the unified shell)
 
