@@ -3,7 +3,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from app.db.session import get_db
 from app.db.models import Rate, Project, User
-from app.schemas.boq import RateOut
 from app.dependencies import get_current_user
 from app.utils.exporters import export_rates_excel
 from pydantic import BaseModel
@@ -45,12 +44,14 @@ class RateOutFull(BaseModel):
     model_config = {"from_attributes": True}
 
 
-async def _check_project(project_id: UUID, user: User, db: AsyncSession) -> None:
+async def _check_project(project_id: UUID, user: User, db: AsyncSession) -> Project:
     result = await db.execute(
         select(Project).where(Project.id == project_id, Project.user_id == user.id)
     )
-    if not result.scalar_one_or_none():
+    project = result.scalar_one_or_none()
+    if not project:
         raise HTTPException(404, "Project not found")
+    return project
 
 
 # ── Global rate database (read-only) ─────────────────────────────────────────
@@ -239,96 +240,3 @@ async def import_project_rates_from_excel(
 
     await db.commit()
     return {"message": f"Successfully imported {imported_count} rates", "imported": imported_count}
-
-
-# ── BBS → BOQ feed (Federation Workflow) ──────────────────────────────────────
-
-@router.post("/projects/{project_id}/bbs/sync-to-boq", status_code=status.HTTP_201_CREATED)
-async def bbs_sync_to_boq(
-    project_id: UUID,
-    section: str = "SUBSTRUCTURE",
-    user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    """
-    Sync BBS steel totals to Federated Quantities.
-    Groups by diameter and creates PENDING suggested quantities.
-    Following Phase 2 federation workflow: Suggestions -> Review -> BOQ.
-    """
-    from app.db.models import BBSBar, SuggestedQuantity
-    from app.db.models_phase2 import AuditLog
-    from app.utils.bbs_calculator import BBSCalculator
-
-    await _check_project(project_id, user, db)
-
-    # Get all bars for this project/section
-    bars_result = await db.execute(
-        select(BBSBar).where(
-            BBSBar.project_id == project_id,
-            BBSBar.section == section.upper(),
-        )
-    )
-    bars = bars_result.scalars().all()
-    if not bars:
-        return {"message": "No BBS bars found for this section", "created": 0}
-
-    # Group by diameter
-    by_dia: dict[int, float] = {}
-    for bar in bars:
-        raw = {
-            "bar_shape": bar.bar_shape,
-            "clear_length_m": float(bar.clear_length_m),
-            "bar_diameter_mm": bar.bar_diameter_mm,
-            "hook_length_mm": bar.hook_length_mm or 0,
-            "cover_top_mm": bar.cover_top_mm or 50,
-            "cover_bottom_mm": bar.cover_bottom_mm or 50,
-            "quantity": bar.quantity,
-        }
-        enriched = BBSCalculator.enrich_bar(raw)
-        by_dia[bar.bar_diameter_mm] = by_dia.get(bar.bar_diameter_mm, 0.0) + enriched["total_weight_kg"]
-
-    # Delete existing PENDING suggestions from BBS to avoid duplicates
-    # Identification by notes: "Source: BBS sync"
-    # await db.execute(
-    #     delete(SuggestedQuantity).where(
-    #         SuggestedQuantity.project_id == project_id,
-    #         SuggestedQuantity.section == section.upper(),
-    #         SuggestedQuantity.notes.like("%Source: BBS sync%"),
-    #         SuggestedQuantity.status == "PENDING"
-    #     )
-    # )
-
-    created_count = 0
-    for dia, total_kg in sorted(by_dia.items()):
-        # Map to MoUDC classification (Example: 2400 for Steel reinforcement)
-        moudc_code = "2411" if dia <= 8 else "2412"
-        sq = SuggestedQuantity(
-            project_id=project_id,
-            discipline="STRUCTURAL",
-            element_category="REINFORCEMENT",
-            description=f"High yield deformed bar Ø{dia}mm (MoUDC {moudc_code})",
-            quantity_value=round(total_kg, 2),
-            quantity_unit="kg",
-            section=section.upper(),
-            source_layer="BBS",
-            confidence=1.0,  # Computed from BBS = high confidence
-            notes=f"Source: BBS sync — {section}",
-            status="PENDING",
-        )
-        db.add(sq)
-        created_count += 1
-
-    db.add(AuditLog(
-        project_id=project_id,
-        user_id=user.id,
-        action="BBS_SYNCED_TO_SUGGESTIONS",
-        entity_type="SuggestedQuantity",
-        description=f"BBS steel totals synced to suggestions: {created_count} groups, {section}",
-    ))
-
-    await db.commit()
-    return {
-        "message": f"Synced {created_count} diameter groups to Suggested Quantities",
-        "count": created_count,
-        "section": section,
-    }

@@ -4,9 +4,9 @@ Phase 2 — Cost Engine: Government Direct Cost Library + Rate Matching + Pricin
 import uuid
 from datetime import datetime, timezone
 from sqlalchemy import String, Boolean, Integer, Text, ForeignKey, DateTime, Float
-from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
+from app.db.types import GUID
 
 
 def now_utc():
@@ -18,7 +18,7 @@ def now_utc():
 class RateSource(Base):
     __tablename__ = "rate_sources"
 
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(GUID(), primary_key=True, default=uuid.uuid4)
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     issuing_authority: Mapped[str | None] = mapped_column(String(255), nullable=True)
     region: Mapped[str | None] = mapped_column(String(100), nullable=True)
@@ -47,12 +47,12 @@ class RateSource(Base):
 class RateItem(Base):
     __tablename__ = "rate_items"
 
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(GUID(), primary_key=True, default=uuid.uuid4)
     parent_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("rate_items.id", ondelete="CASCADE"), nullable=True
+        GUID(), ForeignKey("rate_items.id", ondelete="CASCADE"), nullable=True
     )
     rate_source_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("rate_sources.id", ondelete="CASCADE"), nullable=False
+        GUID(), ForeignKey("rate_sources.id", ondelete="CASCADE"), nullable=False
     )
     item_no: Mapped[str | None] = mapped_column(String(50), nullable=True)
     work_category: Mapped[str | None] = mapped_column(String(100), nullable=True)
@@ -85,9 +85,9 @@ class RateItem(Base):
 class RawRateImportRow(Base):
     __tablename__ = "raw_rate_import_rows"
 
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(GUID(), primary_key=True, default=uuid.uuid4)
     rate_source_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("rate_sources.id", ondelete="CASCADE"), nullable=False
+        GUID(), ForeignKey("rate_sources.id", ondelete="CASCADE"), nullable=False
     )
     source_page: Mapped[int | None] = mapped_column(Integer, nullable=True)
     raw_item_no: Mapped[str | None] = mapped_column(String(100), nullable=True)
@@ -111,12 +111,12 @@ class RawRateImportRow(Base):
 class ProjectPricingSettings(Base):
     __tablename__ = "project_pricing_settings"
 
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(GUID(), primary_key=True, default=uuid.uuid4)
     project_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, unique=True
+        GUID(), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, unique=True
     )
     selected_rate_source_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("rate_sources.id", ondelete="SET NULL"), nullable=True
+        GUID(), ForeignKey("rate_sources.id", ondelete="SET NULL"), nullable=True
     )
     contractor_grade: Mapped[str | None] = mapped_column(String(50), nullable=True)
     overhead_percent: Mapped[float] = mapped_column(Float, default=8.0)
@@ -134,15 +134,15 @@ class ProjectPricingSettings(Base):
 class ElementRateMatch(Base):
     __tablename__ = "element_rate_matches"
 
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(GUID(), primary_key=True, default=uuid.uuid4)
     project_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False
+        GUID(), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False
     )
     project_element_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("project_elements.id", ondelete="CASCADE"), nullable=False
+        GUID(), ForeignKey("project_elements.id", ondelete="CASCADE"), nullable=False
     )
     rate_item_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("rate_items.id", ondelete="SET NULL"), nullable=True
+        GUID(), ForeignKey("rate_items.id", ondelete="SET NULL"), nullable=True
     )
     match_confidence: Mapped[float] = mapped_column(Float, default=0.0)
     match_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -151,7 +151,7 @@ class ElementRateMatch(Base):
     applied_final_rate: Mapped[float | None] = mapped_column(Float, nullable=True)
     override_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_by: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+        GUID(), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)

@@ -93,6 +93,27 @@ async def test_bbs_sync_to_boq(client, auth_header, test_project, db_session):
     assert "Ø12" in suggestions[0].description
     assert suggestions[0].section == "SUBSTRUCTURE"
     assert suggestions[0].quantity_value > 0
+    first_suggestion_id = suggestions[0].id
+
+    # Repeating the same sync updates the pending suggestion, not a duplicate.
+    repeat_resp = await client.post(
+        f"/api/v1/projects/{test_project.id}/bbs/sync-to-boq?section=SUBSTRUCTURE",
+        headers=auth_header
+    )
+    assert repeat_resp.status_code == 201
+    assert repeat_resp.json()["count"] == 1
+    assert repeat_resp.json()["created"] == 0
+    assert repeat_resp.json()["updated"] == 1
+
+    res = await db_session.execute(
+        select(SuggestedQuantity).where(
+            SuggestedQuantity.project_id == test_project.id,
+            SuggestedQuantity.section == "SUBSTRUCTURE",
+        )
+    )
+    repeated_suggestions = res.scalars().all()
+    assert len(repeated_suggestions) == 1
+    assert repeated_suggestions[0].id == first_suggestion_id
 
     # 4. Sync SUPERSTRUCTURE
     sync_resp_2 = await client.post(

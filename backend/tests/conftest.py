@@ -1,46 +1,56 @@
-import pytest
+"""Isolated async database fixtures for the API tests.
+
+Tests use a temporary SQLite database by default. Set TEST_DATABASE_URL to run
+against a disposable PostgreSQL database; no administrative database commands
+are issued and each test is rolled back.
+"""
+
+import os
+
 import pytest_asyncio
-from httpx import AsyncClient, ASGITransport
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
-from app.main import app
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+
 from app.db.base import Base
 from app.db.session import get_db
-from app.core.config import get_settings
+from app.main import app
 
-settings = get_settings()
-BASE_DATABASE_URL = "/".join(settings.DATABASE_URL.split("/")[:-1])
-TEST_DB_URL = f"{BASE_DATABASE_URL}/ethioqs_test_shared"
 
-@pytest_asyncio.fixture(scope="session", autouse=True)
-async def setup_test_db():
-    # Use postgres for tests too
-    admin_engine = create_async_engine(f"{BASE_DATABASE_URL}/postgres", isolation_level="AUTOCOMMIT")
-    async with admin_engine.connect() as conn:
-        await conn.execute(text("SELECT pg_terminate_backend(pg_stat_activity.pid) FROM pg_stat_activity WHERE pg_stat_activity.datname = 'ethioqs_test_shared' AND pid <> pg_backend_pid();"))
-        await conn.execute(text("DROP DATABASE IF EXISTS ethioqs_test_shared"))
-        await conn.execute(text("CREATE DATABASE ethioqs_test_shared"))
-    await admin_engine.dispose()
+@pytest_asyncio.fixture(scope="session")
+async def test_db_engine(tmp_path_factory):
+    database_url = os.getenv("TEST_DATABASE_URL")
+    if not database_url:
+        database_path = tmp_path_factory.mktemp("database") / "test.db"
+        database_url = f"sqlite+aiosqlite:///{database_path}"
 
-    engine = create_async_engine(TEST_DB_URL)
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-    await engine.dispose()
-    yield
-    # Cleanup not strictly necessary for session scope but good practice
-    admin_engine = create_async_engine(f"{BASE_DATABASE_URL}/postgres", isolation_level="AUTOCOMMIT")
-    async with admin_engine.connect() as conn:
-        await conn.execute(text("SELECT pg_terminate_backend(pg_stat_activity.pid) FROM pg_stat_activity WHERE pg_stat_activity.datname = 'ethioqs_test_shared' AND pid <> pg_backend_pid();"))
-        await conn.execute(text("DROP DATABASE IF EXISTS ethioqs_test_shared"))
-    await admin_engine.dispose()
+    engine = create_async_engine(database_url)
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+
+    try:
+        yield engine
+    finally:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.drop_all)
+        await engine.dispose()
+
 
 @pytest_asyncio.fixture
-async def db_session():
-    engine = create_async_engine(TEST_DB_URL)
-    session_factory = async_sessionmaker(engine, expire_on_commit=False)
-    async with session_factory() as session:
-        yield session
-    await engine.dispose()
+async def db_session(test_db_engine):
+    """Give each test an outer transaction that is rolled back on teardown."""
+    async with test_db_engine.connect() as connection:
+        transaction = await connection.begin()
+        session = AsyncSession(
+            bind=connection,
+            expire_on_commit=False,
+            join_transaction_mode="create_savepoint",
+        )
+        try:
+            yield session
+        finally:
+            await session.close()
+            await transaction.rollback()
+
 
 @pytest_asyncio.fixture
 async def client(db_session):
@@ -48,6 +58,10 @@ async def client(db_session):
         yield db_session
 
     app.dependency_overrides[get_db] = override_db
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
-        yield c
-    app.dependency_overrides.clear()
+    try:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as test_client:
+            yield test_client
+    finally:
+        app.dependency_overrides.pop(get_db, None)

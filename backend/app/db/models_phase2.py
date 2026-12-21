@@ -7,9 +7,9 @@ Class order matters for SQLAlchemy forward references:
 import uuid
 from datetime import datetime, timezone
 from sqlalchemy import String, Boolean, Integer, Text, ForeignKey, DateTime, JSON, Float
-from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
+from app.db.types import GUID
 
 
 def now_utc():
@@ -21,8 +21,8 @@ def now_utc():
 class DrawingPage(Base):
     __tablename__ = "drawing_pages"
 
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    drawing_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("drawings.id", ondelete="CASCADE"), nullable=False)
+    id: Mapped[uuid.UUID] = mapped_column(GUID(), primary_key=True, default=uuid.uuid4)
+    drawing_id: Mapped[uuid.UUID] = mapped_column(GUID(), ForeignKey("drawings.id", ondelete="CASCADE"), nullable=False)
     page_number: Mapped[int] = mapped_column(Integer, nullable=False)
     width_px: Mapped[float | None] = mapped_column(Float)
     height_px: Mapped[float | None] = mapped_column(Float)
@@ -45,10 +45,10 @@ class DrawingPage(Base):
 class DrawingCalibration(Base):
     __tablename__ = "drawing_calibrations"
 
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    project_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False)
-    drawing_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("drawings.id", ondelete="CASCADE"), nullable=False)
-    page_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("drawing_pages.id", ondelete="SET NULL"), nullable=True)
+    id: Mapped[uuid.UUID] = mapped_column(GUID(), primary_key=True, default=uuid.uuid4)
+    project_id: Mapped[uuid.UUID] = mapped_column(GUID(), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False)
+    drawing_id: Mapped[uuid.UUID] = mapped_column(GUID(), ForeignKey("drawings.id", ondelete="CASCADE"), nullable=False)
+    page_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), ForeignKey("drawing_pages.id", ondelete="SET NULL"), nullable=True)
     page_number: Mapped[int] = mapped_column(Integer, default=1)
     reference_name: Mapped[str | None] = mapped_column(String(100))
     point_a_x: Mapped[float] = mapped_column(Float, nullable=False)
@@ -64,7 +64,7 @@ class DrawingCalibration(Base):
     grid_reference: Mapped[str | None] = mapped_column(String(100))
     rotation_degrees: Mapped[float] = mapped_column(Float, default=0.0)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
-    created_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(GUID(), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
 
     page: Mapped["DrawingPage | None"] = relationship("DrawingPage", back_populates="calibrations")
@@ -76,14 +76,14 @@ class DrawingCalibration(Base):
 class ProjectElement(Base):
     __tablename__ = "project_elements"
 
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    project_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False)
+    id: Mapped[uuid.UUID] = mapped_column(GUID(), primary_key=True, default=uuid.uuid4)
+    project_id: Mapped[uuid.UUID] = mapped_column(GUID(), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False)
     element_code: Mapped[str] = mapped_column(String(50), nullable=False)
     element_type: Mapped[str] = mapped_column(String(50), nullable=False)
     discipline: Mapped[str] = mapped_column(String(50), nullable=False)
     section: Mapped[str] = mapped_column(String(50), nullable=False)
     floor_level: Mapped[str | None] = mapped_column(String(50))
-    drawing_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("drawings.id", ondelete="SET NULL"), nullable=True)
+    drawing_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), ForeignKey("drawings.id", ondelete="SET NULL"), nullable=True)
     page_number: Mapped[int | None] = mapped_column(Integer)
     source_type: Mapped[str] = mapped_column(String(50), default="MANUAL_ENTRY")
     approx_x: Mapped[float | None] = mapped_column(Float)
@@ -93,7 +93,7 @@ class ProjectElement(Base):
     specification: Mapped[dict | None] = mapped_column(JSON)
     status: Mapped[str] = mapped_column(String(20), default="ACTIVE")
     confidence: Mapped[float] = mapped_column(Float, default=1.0)
-    created_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(GUID(), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
@@ -107,12 +107,12 @@ class ProjectElement(Base):
 class Measurement(Base):
     __tablename__ = "measurements"
 
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    project_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False)
-    drawing_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("drawings.id", ondelete="CASCADE"), nullable=False)
-    page_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("drawing_pages.id", ondelete="SET NULL"), nullable=True)
+    id: Mapped[uuid.UUID] = mapped_column(GUID(), primary_key=True, default=uuid.uuid4)
+    project_id: Mapped[uuid.UUID] = mapped_column(GUID(), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False)
+    drawing_id: Mapped[uuid.UUID] = mapped_column(GUID(), ForeignKey("drawings.id", ondelete="CASCADE"), nullable=False)
+    page_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), ForeignKey("drawing_pages.id", ondelete="SET NULL"), nullable=True)
     page_number: Mapped[int] = mapped_column(Integer, default=1)
-    calibration_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("drawing_calibrations.id", ondelete="SET NULL"), nullable=True)
+    calibration_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), ForeignKey("drawing_calibrations.id", ondelete="SET NULL"), nullable=True)
     label: Mapped[str] = mapped_column(String(255), nullable=False)
     measurement_type: Mapped[str] = mapped_column(String(20), nullable=False)
     discipline: Mapped[str] = mapped_column(String(50), nullable=False)
@@ -127,10 +127,10 @@ class Measurement(Base):
     color: Mapped[str] = mapped_column(String(20), default="#eb6905")
     stroke_width: Mapped[int] = mapped_column(Integer, default=2)
     project_element_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("project_elements.id", ondelete="SET NULL"), nullable=True
+        GUID(), ForeignKey("project_elements.id", ondelete="SET NULL"), nullable=True
     )
     notes: Mapped[str | None] = mapped_column(Text)
-    created_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(GUID(), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
@@ -145,8 +145,8 @@ class Measurement(Base):
 class BOQItem(Base):
     __tablename__ = "boq_items"
 
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    project_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False)
+    id: Mapped[uuid.UUID] = mapped_column(GUID(), primary_key=True, default=uuid.uuid4)
+    project_id: Mapped[uuid.UUID] = mapped_column(GUID(), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False)
     item_no: Mapped[str] = mapped_column(String(20), nullable=False)
     section: Mapped[str] = mapped_column(String(50), nullable=False)
     trade: Mapped[str | None] = mapped_column(String(100))
@@ -159,7 +159,7 @@ class BOQItem(Base):
     notes: Mapped[str | None] = mapped_column(Text)
     is_locked: Mapped[bool] = mapped_column(Boolean, default=False)
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
-    created_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(GUID(), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
@@ -171,11 +171,11 @@ class BOQItem(Base):
 class BOQItemSource(Base):
     __tablename__ = "boq_item_sources"
 
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    boq_item_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("boq_items.id", ondelete="CASCADE"), nullable=False)
-    suggested_quantity_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("suggested_quantities.id", ondelete="SET NULL"), nullable=True)
-    measurement_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("measurements.id", ondelete="SET NULL"), nullable=True)
-    project_element_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("project_elements.id", ondelete="SET NULL"), nullable=True)
+    id: Mapped[uuid.UUID] = mapped_column(GUID(), primary_key=True, default=uuid.uuid4)
+    boq_item_id: Mapped[uuid.UUID] = mapped_column(GUID(), ForeignKey("boq_items.id", ondelete="CASCADE"), nullable=False)
+    suggested_quantity_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), ForeignKey("suggested_quantities.id", ondelete="SET NULL"), nullable=True)
+    measurement_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), ForeignKey("measurements.id", ondelete="SET NULL"), nullable=True)
+    project_element_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), ForeignKey("project_elements.id", ondelete="SET NULL"), nullable=True)
     contribution_quantity: Mapped[float] = mapped_column(Float, nullable=False)
     unit: Mapped[str] = mapped_column(String(20), nullable=False)
     notes: Mapped[str | None] = mapped_column(Text)
@@ -189,19 +189,19 @@ class BOQItemSource(Base):
 class QuantitySource(Base):
     __tablename__ = "quantity_sources"
 
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    project_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False)
+    id: Mapped[uuid.UUID] = mapped_column(GUID(), primary_key=True, default=uuid.uuid4)
+    project_id: Mapped[uuid.UUID] = mapped_column(GUID(), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False)
     suggested_quantity_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("suggested_quantities.id", ondelete="CASCADE"), nullable=True
+        GUID(), ForeignKey("suggested_quantities.id", ondelete="CASCADE"), nullable=True
     )
     boq_item_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("boq_items.id", ondelete="CASCADE"), nullable=True
+        GUID(), ForeignKey("boq_items.id", ondelete="CASCADE"), nullable=True
     )
     source_type: Mapped[str] = mapped_column(String(50), nullable=False)
-    drawing_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("drawings.id", ondelete="SET NULL"), nullable=True)
+    drawing_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), ForeignKey("drawings.id", ondelete="SET NULL"), nullable=True)
     page_number: Mapped[int | None] = mapped_column(Integer)
-    measurement_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("measurements.id", ondelete="SET NULL"), nullable=True)
-    project_element_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("project_elements.id", ondelete="SET NULL"), nullable=True)
+    measurement_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), ForeignKey("measurements.id", ondelete="SET NULL"), nullable=True)
+    project_element_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), ForeignKey("project_elements.id", ondelete="SET NULL"), nullable=True)
     dxf_layer: Mapped[str | None] = mapped_column(String(255))
     dxf_block_name: Mapped[str | None] = mapped_column(String(255))
     dxf_entity_id: Mapped[str | None] = mapped_column(String(255))
@@ -221,9 +221,9 @@ class QuantitySource(Base):
 class AuditLog(Base):
     __tablename__ = "audit_logs"
 
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    project_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("projects.id", ondelete="SET NULL"), nullable=True)
-    user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    id: Mapped[uuid.UUID] = mapped_column(GUID(), primary_key=True, default=uuid.uuid4)
+    project_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), ForeignKey("projects.id", ondelete="SET NULL"), nullable=True)
+    user_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     action: Mapped[str] = mapped_column(String(100), nullable=False)
     entity_type: Mapped[str | None] = mapped_column(String(50))
     entity_id: Mapped[str | None] = mapped_column(String(36))

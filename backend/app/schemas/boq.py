@@ -32,24 +32,3 @@ class BOQOutputOut(BaseModel):
     excel_path: str | None
 
     model_config = {"from_attributes": True}
-
-
-class RateCreate(BaseModel):
-    item_code: str | None = None
-    description: str
-    unit: str
-    rate_per_unit: float
-    rate_source: str | None = None
-    region: str | None = None
-
-
-class RateOut(BaseModel):
-    id: UUID
-    item_code: str | None
-    description: str
-    unit: str
-    rate_per_unit: float
-    rate_source: str | None
-    region: str | None
-
-    model_config = {"from_attributes": True}

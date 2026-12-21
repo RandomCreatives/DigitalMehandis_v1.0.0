@@ -4,8 +4,8 @@ from fastapi.responses import Response
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from app.db.session import get_db
-from app.db.models import Project, User, Rate, BOQOutput, BBSBar
-from app.schemas.boq import BOQResult, BOQOutputOut, RateCreate, RateOut
+from app.db.models import Project, User, BOQOutput, BBSBar
+from app.schemas.boq import BOQResult, BOQOutputOut
 from app.dependencies import get_current_user
 from app.utils.boq_generator import BOQGenerator
 from app.utils.exporters import export_boq_excel, export_boq_pdf, export_bbs_excel
@@ -20,38 +20,6 @@ async def _check_project(project_id: UUID, user: User, db: AsyncSession) -> Proj
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
     return project
-
-
-# ── Rates ─────────────────────────────────────────────────────────────────────
-
-@router.get("/rates", response_model=list[RateOut])
-async def list_rates(project_id: UUID, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    await _check_project(project_id, user, db)
-    result = await db.execute(
-        select(Rate).where((Rate.project_id == project_id) | (Rate.project_id.is_(None)))
-    )
-    return result.scalars().all()
-
-
-@router.post("/rates", response_model=RateOut, status_code=201)
-async def add_rate(project_id: UUID, payload: RateCreate, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    await _check_project(project_id, user, db)
-    rate = Rate(**payload.model_dump(), project_id=project_id)
-    db.add(rate)
-    await db.commit()
-    await db.refresh(rate)
-    return rate
-
-
-@router.delete("/rates/{rate_id}", status_code=204)
-async def delete_rate(project_id: UUID, rate_id: UUID, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
-    await _check_project(project_id, user, db)
-    result = await db.execute(select(Rate).where(Rate.id == rate_id, Rate.project_id == project_id))
-    rate = result.scalar_one_or_none()
-    if not rate:
-        raise HTTPException(status_code=404, detail="Rate not found")
-    await db.delete(rate)
-    await db.commit()
 
 
 # ── BOQ ───────────────────────────────────────────────────────────────────────

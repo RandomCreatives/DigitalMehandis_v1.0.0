@@ -6,26 +6,32 @@ from loguru import logger
 
 def load_modules(app: FastAPI, modules_package: str, prefix: str = "/api/v1"):
     """
-    Dynamically discover and register modules from the specified package.
-    Expects each module to have a 'router' attribute in its __init__.py or a router.py.
+    Discover and register top-level feature modules.
+
+    Nested routers must be included by their parent module. Loading them again
+    here would register duplicate routes. Module import failures are collected
+    and raised after discovery so a partially initialized API cannot appear
+    healthy while feature routes are missing.
     """
     package = importlib.import_module(modules_package)
-    for loader, module_name, is_pkg in pkgutil.walk_packages(package.__path__, package.__name__ + "."):
-        # We only care about top-level modules in the package
-        if module_name.count('.') > 3: # app.modules.name.sub
-             continue
+    failures: list[tuple[str, Exception]] = []
 
+    for _, module_name, _ in pkgutil.iter_modules(
+        package.__path__, package.__name__ + "."
+    ):
         try:
             mod = importlib.import_module(module_name)
-            # Try to find a router in the module
             router = getattr(mod, "router", None)
-
-            # If not in __init__, try mod.router (e.g. app.modules.auth.router)
-            if not router and hasattr(mod, "router"):
-                router = mod.router
 
             if isinstance(router, APIRouter):
                 app.include_router(router, prefix=prefix)
                 logger.info(f"Successfully loaded module: {module_name}")
-        except Exception as e:
-            logger.error(f"Failed to load module {module_name}: {e}")
+        except Exception as exc:
+            logger.exception(f"Failed to load module {module_name}")
+            failures.append((module_name, exc))
+
+    if failures:
+        module_names = ", ".join(name for name, _ in failures)
+        raise RuntimeError(
+            f"Failed to load required API module(s): {module_names}"
+        ) from failures[0][1]
