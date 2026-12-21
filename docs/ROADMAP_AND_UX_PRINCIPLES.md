@@ -1,0 +1,80 @@
+# Roadmap and UX principles
+
+Date adopted: 2026-12-21
+
+## Build order: one discipline at a time, then one comprehensive project
+
+Digital Mehandis is built and tested **one discipline at a time**, then
+combined into a single comprehensive project (one login, one project shell,
+one BOQ/pricing/export pipeline):
+
+| Order | Discipline | Status / notes |
+|---|---|---|
+| 1 | **Architectural + Structural (together, simultaneously)** | Developed and tested together because they reference the same thing for most part: the same drawings, levels, grids, walls, columns, beams, slabs, and openings. Architectural measurement rules (wall/opening/room/finish quantities) and Structural rules (element takeoff + reinforcement detailing/BBS) are built against that shared geometry from the start, instead of duplicating references later. ET Detail (Biruk's project) is the Structural specialist reference; see `docs/ET_STRUCTURAL_REVIEW.md` and `docs/CODE_PROVENANCE.md`. First Structural slice: clean-room beam detailing → BBS → QS review. Columns/slabs/stairs follow only after QS validation of the beam flow. Reinforcement/BBS calculations stay Structural-only. |
+| 2 | **Electrical** | Currently in progress. Same pattern: specialist inputs → calculated quantities → PENDING suggestions → QS review → BOQ/pricing, referencing the same shared geometry where applicable. |
+| 3 | **Sanitary** | Next, after Electrical. Same pattern again (fixtures/pipework takeoff). |
+| Final | **One comprehensive Digital Mehandis project** | Architectural · Structural · Electrical · Sanitary in one project shell, sharing drawings upload, quantity review, BOQ, rates/pricing, and exports. |
+
+**Integration rule:** specialist logic lives *inside* each discipline;
+governance stays *shared* — authentication/project ownership, drawing
+categories, PENDING→reviewed suggestions, audit logs, BOQ/pricing, and
+exports are never re-implemented per discipline. Each discipline slice must
+pass its own hand-checked calculation examples before it is combined.
+
+**Architectural + Structural rule:** because both disciplines reference the
+same building geometry, they share one referenced model — drawings, levels,
+grids, walls, columns, beams, slabs, and openings are captured once and
+referenced by both. What stays separate is the *measurement rule set* and
+the quantity classification: Architectural produces wall/opening/room/finish
+quantities (`discipline = ARCHITECTURAL`), Structural produces element and
+reinforcement quantities (`discipline = STRUCTURAL`, the only place BBS
+calculations live). Shared references, separate rules, one review pipeline —
+so a wall measured once can feed architectural finishes and structural
+element checks without being entered or interpreted twice.
+
+## UX principles (adopted for all disciplines and the unified shell)
+
+We adopt whatever best serves the user: **ease, intuitiveness,
+practicality, and a modern, unambiguous UI/UX.**
+
+### Ease
+- Fewest steps to a correct result: smart defaults from the governing
+  standard (e.g. EBCS), live preview before saving, no re-typing data that
+  already exists elsewhere in the project.
+- One obvious primary action per screen; secondary actions stay secondary.
+
+### Intuitive
+- Familiar patterns users already know from QS practice: forms, tables,
+  cutting lists, review queues.
+- Plain-language labels (with units), icons always paired with text.
+- Learn once, use everywhere: every discipline uses the same layout and
+  components, so skills transfer between Structural, Electrical, and Sanitary.
+
+### Practical
+- Built for real office/site work: totals always visible, exports
+  (Excel/DXF/PDF) from the same data the user just entered, errors that say
+  what to fix, and nothing saved silently.
+- Fast feedback on every input; previews never persist hidden state.
+
+### Modern
+- One consistent design system (existing cards, chips, tables, buttons,
+  Tailwind styling). No wholesale import of standalone-HTML aesthetics;
+  specialist tools' *ideas* are re-expressed in Digital Mehandis's UI.
+
+### Unambiguous
+- Units on every number (m, mm, kg); consistent decimal formatting.
+- Status is words, not colour alone: Draft / PENDING / Reviewed-Approved.
+- Calculations are auditable: inputs, intermediates, and totals are shown,
+  and preliminary/preview output is labelled preliminary — never mistaken
+  for approved quantities.
+- One term, one meaning across the app; warnings state the problem *and*
+  the remedy.
+
+## Applying these principles
+
+Every new feature (starting with Electrical, then Sanitary, then the
+unified discipline shell) is checked against this list before merge:
+*Is it easy? Is it obvious without training? Does it work in a real QS
+workflow? Does it look and behave like the rest of Digital Mehandis? Could
+a user misread what a number, status, or button means?* If in doubt, choose
+the option the user would describe as clearest.

@@ -7,13 +7,14 @@ import type { BBSBar, BBSBarCreate, BarShape, CuttingListItem, Section } from "@
 import { calcCuttingLength, calcWeight, calcLapLength } from "@/lib/calculations";
 import { Plus, Trash2, FileSpreadsheet, ChevronDown, Layers } from "lucide-react";
 import { cn } from "@/lib/utils";
+import BeamDetailing from "./BeamDetailing";
 
 const DIAMETERS = [6, 8, 10, 12, 16, 20, 25, 32];
-const SHAPES: BarShape[] = ["STRAIGHT", "L_SHAPE", "HOOK", "U_SHAPE", "SPIRAL"];
+const SHAPES: BarShape[] = ["STRAIGHT", "L_SHAPE", "HOOK", "U_SHAPE", "SPIRAL", "CLOSED_LINK"];
 const SECTIONS: Section[] = ["SUBSTRUCTURE", "SUPERSTRUCTURE"];
 
 const SHAPE_ICON: Record<string, string> = {
-  STRAIGHT: "—", L_SHAPE: "⌐", HOOK: "↩", U_SHAPE: "U", SPIRAL: "⟳",
+  STRAIGHT: "—", L_SHAPE: "⌐", HOOK: "↩", U_SHAPE: "U", SPIRAL: "⟳", CLOSED_LINK: "▢",
 };
 
 const EMPTY: BBSBarCreate = {
@@ -218,6 +219,10 @@ export default function BBSPage() {
                 )}
               </form>
             </div>
+
+            {/* Structural beam detailing (clean-room POC): save creates BBS
+                bars above/below; QS review via Sync to Suggestions. */}
+            <BeamDetailing projectId={projectId} section={activeSection} onSaved={load} />
 
             {/* BBS Table */}
             <div className="panel overflow-x-auto">

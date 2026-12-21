@@ -4,9 +4,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from app.db.session import get_db
 from app.db.models import BBSBar, Project, User, SuggestedQuantity
-from app.schemas.bbs import BBSBarCreate, BBSBarUpdate, BBSBarOut, CuttingListItem
+from app.schemas.bbs import (
+    BBSBarCreate, BBSBarUpdate, BBSBarOut, CuttingListItem,
+    BeamDetailingRequest, BeamDetailingOut, BeamDetailingSaveOut,
+)
 from app.dependencies import get_current_user
 from app.utils.bbs_calculator import BBSCalculator
+from app.utils.beam_detailing import detail_beam
 
 router = APIRouter(prefix="/projects/{project_id}/bbs", tags=["bbs"])
 
@@ -135,6 +139,89 @@ async def cutting_list(project_id: UUID, user: User = Depends(get_current_user),
         groups[key]["total_weight_kg"] = round(groups[key]["total_weight_kg"] + enriched["total_weight_kg"], 3)
 
     return list(groups.values())
+
+
+@router.post("/beam-detailing/preview", response_model=BeamDetailingOut)
+async def beam_detailing_preview(
+    project_id: UUID,
+    payload: BeamDetailingRequest,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Validate a beam and compute preliminary quantities. Persists nothing;
+    use /beam-detailing to save bars into the BBS for QS review sync."""
+    await _check_project(project_id, user, db)
+    return detail_beam(payload)
+
+
+@router.post(
+    "/beam-detailing",
+    response_model=BeamDetailingSaveOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def beam_detailing_save(
+    project_id: UUID,
+    payload: BeamDetailingRequest,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Save a detailed beam as BBS bars (member = beam mark) with an audit
+    record. Quantities only reach BOQ suggestions after the existing
+    sync-to-boq step creates PENDING suggestions for QS review."""
+    from app.db.models_phase2 import AuditLog
+
+    await _check_project(project_id, user, db)
+    beam = detail_beam(payload)
+
+    count_result = await db.execute(select(BBSBar).where(BBSBar.project_id == project_id))
+    next_mark = len(count_result.scalars().all()) + 1
+
+    created: list[BBSBar] = []
+    for line in beam["lines"]:
+        bar = BBSBar(
+            project_id=project_id,
+            bar_mark=_bar_mark(next_mark),
+            member_name=payload.member_name,
+            bar_diameter_mm=line["bar_diameter_mm"],
+            bar_shape=line["bar_shape"],
+            quantity=line["quantity"],
+            clear_length_m=line["clear_length_m"],
+            hook_length_mm=line["hook_length_mm"],
+            bend_deduction_mm=0,
+            cover_top_mm=payload.cover_mm,
+            cover_bottom_mm=payload.cover_mm,
+            lap_length_mm=line["lap_length_mm"] or 0,
+            section=payload.section,
+            notes=(
+                f"Beam detailing {payload.member_name} ({line['role']}): "
+                f"cutting {line['cutting_length_m']} m/bar — preliminary, QS check required"
+            ),
+        )
+        db.add(bar)
+        created.append(bar)
+        next_mark += 1
+
+    db.add(AuditLog(
+        project_id=project_id,
+        user_id=user.id,
+        action="BEAM_DETAILING_SAVED_TO_BBS",
+        entity_type="BBSBar",
+        description=(
+            f"Beam {payload.member_name} ({payload.width_mm}x{payload.depth_mm}mm, "
+            f"span {payload.clear_span_m}m) saved as {len(created)} BBS bars, "
+            f"preliminary total {beam['total_weight_kg']} kg"
+        ),
+    ))
+    await db.commit()
+    for bar in created:
+        await db.refresh(bar)
+
+    return {
+        "message": f"Saved beam {payload.member_name} as {len(created)} BBS bars",
+        "bars_created": len(created),
+        "bars": [_enrich(bar) for bar in created],
+        "beam": beam,
+    }
 
 
 @router.post("/sync-to-boq", status_code=status.HTTP_201_CREATED)
