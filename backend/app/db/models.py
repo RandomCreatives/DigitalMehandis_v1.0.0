@@ -4,39 +4,9 @@ from sqlalchemy import (
     String, Boolean, Integer, Numeric, Text, ForeignKey,
     DateTime, CheckConstraint
 )
-from sqlalchemy import TypeDecorator
-from sqlalchemy.dialects.postgresql import UUID as PGUUID, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
-
-
-class GUID(TypeDecorator):
-    """
-    Backward-compatible UUID type kept for Phase 1 models.
-    Uses native PostgreSQL UUID when connected to PostgreSQL,
-    falls back to String(36) for SQLite (test compatibility).
-    """
-    impl = String(36)
-    cache_ok = True
-
-    def load_dialect_impl(self, dialect):
-        if dialect.name == "postgresql":
-            return dialect.type_descriptor(PGUUID(as_uuid=True))
-        return dialect.type_descriptor(String(36))
-
-    def process_bind_param(self, value, dialect):
-        if value is None:
-            return None
-        if dialect.name == "postgresql":
-            return value if isinstance(value, uuid.UUID) else uuid.UUID(str(value))
-        return str(value)
-
-    def process_result_value(self, value, dialect):
-        if value is None:
-            return None
-        if isinstance(value, uuid.UUID):
-            return value
-        return uuid.UUID(value)
+from app.db.types import GUID
 
 
 def now_utc():

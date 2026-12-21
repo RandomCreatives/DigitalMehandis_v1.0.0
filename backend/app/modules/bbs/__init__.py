@@ -144,26 +144,28 @@ async def sync_to_boq(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """
-    Sync BBS steel totals to the SuggestedQuantity table.
-    Groups by diameter and creates one suggested quantity per diameter.
-    This follows the Phase 2 federation workflow: Suggestion -> Review -> BOQ.
-    """
+    """Create or update pending BBS suggestions, grouped by bar diameter."""
+    from app.db.models_phase2 import AuditLog
+
+    section = section.upper()
     await _check_project(project_id, user, db)
 
-    # Fetch all bars for this project and section
     result = await db.execute(
         select(BBSBar).where(
             BBSBar.project_id == project_id,
-            BBSBar.section == section.upper()
+            BBSBar.section == section,
         )
     )
     bars = result.scalars().all()
-
     if not bars:
-        return {"message": f"No BBS bars found for section {section}", "count": 0}
+        return {
+            "message": f"No BBS bars found for section {section}",
+            "count": 0,
+            "created": 0,
+            "updated": 0,
+            "section": section,
+        }
 
-    # Aggregate by diameter
     totals: dict[int, float] = {}
     for bar in bars:
         raw = {
@@ -176,33 +178,76 @@ async def sync_to_boq(
             "quantity": bar.quantity,
         }
         enriched = BBSCalculator.enrich_bar(raw)
-        totals[bar.bar_diameter_mm] = totals.get(bar.bar_diameter_mm, 0.0) + enriched["total_weight_kg"]
+        diameter = bar.bar_diameter_mm
+        totals[diameter] = totals.get(diameter, 0.0) + enriched["total_weight_kg"]
 
-    # Create SuggestedQuantity entries
-    created_count = 0
-    for dia, weight_kg in totals.items():
-        # Check if a suggestion for this diameter/section already exists to avoid duplicates
-        # In a real app, we might want to update it or create a new version.
-        # For now, we'll just create a new one.
-        suggestion = SuggestedQuantity(
-            project_id=project_id,
-            discipline="STRUCTURAL",
-            element_category="REINFORCEMENT",
-            description=f"High yield deformed bar Ø{dia}mm (from BBS)",
-            quantity_value=round(weight_kg, 3),
-            quantity_unit="kg",
-            section=section.upper(),
-            confidence=1.0,
-            notes=f"Auto-synced from BBS total for {section}",
-            status="PENDING"
+    # Reuse pending suggestions produced by either historical sync implementation.
+    # Approved, rejected, and edited review decisions are never overwritten.
+    pending_result = await db.execute(
+        select(SuggestedQuantity)
+        .where(
+            SuggestedQuantity.project_id == project_id,
+            SuggestedQuantity.section == section,
+            SuggestedQuantity.status == "PENDING",
         )
-        db.add(suggestion)
-        created_count += 1
+        .order_by(SuggestedQuantity.created_at)
+    )
+    pending_bbs = [
+        suggestion
+        for suggestion in pending_result.scalars().all()
+        if suggestion.source_layer == "BBS"
+        or (suggestion.notes or "").startswith(
+            ("Source: BBS sync", "Auto-synced from BBS total")
+        )
+    ]
 
+    created_count = 0
+    updated_count = 0
+    for diameter, weight_kg in sorted(totals.items()):
+        values = {
+            "discipline": "STRUCTURAL",
+            "element_category": "REINFORCEMENT",
+            "description": f"High yield deformed bar Ø{diameter}mm (from BBS)",
+            "quantity_value": round(weight_kg, 3),
+            "quantity_unit": "kg",
+            "section": section,
+            "source_layer": "BBS",
+            "confidence": 1.0,
+            "notes": f"Source: BBS sync — {section} — Ø{diameter}mm",
+            "status": "PENDING",
+        }
+        suggestion = next(
+            (
+                item
+                for item in pending_bbs
+                if f"Ø{diameter}mm" in (item.description or "")
+            ),
+            None,
+        )
+        if suggestion is None:
+            db.add(SuggestedQuantity(project_id=project_id, **values))
+            created_count += 1
+        else:
+            for field, value in values.items():
+                setattr(suggestion, field, value)
+            updated_count += 1
+
+    db.add(AuditLog(
+        project_id=project_id,
+        user_id=user.id,
+        action="BBS_SYNCED_TO_SUGGESTIONS",
+        entity_type="SuggestedQuantity",
+        description=(
+            f"BBS steel totals synced for {section}: {len(totals)} groups, "
+            f"{created_count} created, {updated_count} updated"
+        ),
+    ))
     await db.commit()
 
     return {
-        "message": f"Synced {created_count} reinforcement totals to suggestions",
-        "count": created_count,
-        "section": section
+        "message": f"Synced {len(totals)} reinforcement totals to suggestions",
+        "count": len(totals),
+        "created": created_count,
+        "updated": updated_count,
+        "section": section,
     }

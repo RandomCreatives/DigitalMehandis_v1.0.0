@@ -1,0 +1,64 @@
+# Code provenance
+
+This document records the origin and reuse terms of code incorporated into Digital Mehandis. It supplements, and does not replace, `LICENSE` and third-party license notices.
+
+## Digital Mehandis original code
+
+The Digital Mehandis repository declares **GNU GPL version 3 or, at the recipient's option, any later version**. Existing copyright and license notices must be preserved.
+
+## ET Detail / proposed structural components
+
+**Status as of 2026-12-21: no ET Detail code has been imported into this repository or branch.**
+
+A review copy of the Drive file `index.html` was downloaded for inspection:
+
+- Drive file ID: `1pJN6hdEK8H5drttnm7tVE_3iCmiAxisb`
+- Drive version: `3`
+- Drive modified time: `2026-12-21T17:27:29.515Z`
+- Drive-reported size: `3,243,445` bytes
+- Drive-reported MD5: `c4cabcd06a17c14d686b438907eb57c4`
+- Downloaded review-copy size: `3,246,630` bytes
+- Downloaded review-copy MD5: `390e04f18f74d991291b33c146670062`
+- Downloaded review-copy SHA-256: `b5e3a31e72452baaa2aebf2f8d5bcfc1315d4b22b9e647e12ec554a8252e4256`
+
+The downloaded representation differs from the Drive metadata and contains preview/rewrite markers. A pristine source file and its hash must be obtained before any import.
+
+### Conflicting reuse notices
+
+The HTML title says **“ET Detail — Reinforcement Detailing Toolkit (Open Source Web)”**, but the embedded **ET Detail · Terms of Use** states:
+
+> © 2026 Biruk A. All rights reserved in the original ET Detail software, artwork and documentation.
+
+It also states that users may not copy, modify, redistribute, sublicense, or sell the software or accompanying materials without prior written permission, except as permitted by applicable law. The title alone is therefore not treated as a license grant.
+
+The user stated in this chat on 2026-12-21: “you can work as needed to import the ET codes, I allow you to do that.” This records the user's stated permission, but does not yet establish that the user is Biruk A., is authorized by the copyright holder, or has granted a particular license.
+
+### Required before any ET-derived import
+
+Record all of the following before copying or adapting ET code:
+
+- written confirmation from Biruk A. or an authorized representative granting reuse;
+- the exact license or permission terms, including whether copying, modification, redistribution, and sublicensing are allowed;
+- confirmation that those terms are compatible with Digital Mehandis's GPL-3.0-or-later distribution;
+- a pristine source file or commit and its cryptographic hash;
+- the specific components approved for extraction; and
+- an inventory of third-party code, fonts, embedded PDFs, WebAssembly, templates, and other assets, with their own licenses and notices.
+
+Third-party components remain under their own licenses and must not be relicensed as Digital Mehandis original code. If permission cannot be confirmed, any replacement must be implemented independently without copying ET expression, assets, or embedded data.
+
+## Import checklist
+
+Every future imported component should add an entry containing:
+
+| Field | Required record |
+|---|---|
+| Component | Name and purpose |
+| Source | Repository, file, or other origin |
+| Source revision | Commit hash, file hash, or version |
+| Copyright holder | Person or organization holding the relevant rights |
+| License | Exact license and version |
+| Permission evidence | License text, contribution agreement, or other record |
+| Modifications | Summary of changes made during import |
+| Third-party assets | Separate inventory and applicable notices |
+
+No ownership or permission statement should be added on behalf of a contributor without that contributor's confirmation.
