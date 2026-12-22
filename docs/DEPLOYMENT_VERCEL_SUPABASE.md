@@ -38,7 +38,7 @@ Notes:
 | Piece | Where | Verified |
 |---|---|---|
 | Vercel config for the frontend | `frontend/vercel.json` (`framework: nextjs`) | Production build passes |
-| Vercel serverless backend entrypoint | `backend/api/index.py`, `backend/vercel.json` (Python 3.11, 60 s functions, catch-all rewrite) | Unit test: entrypoint serves `GET /health` |
+| Vercel serverless backend entrypoint | `backend/api/index.py`, `backend/vercel.json`, `backend/.python-version` (Python 3.12 managed runtime, 60 s functions, catch-all rewrite) | Unit test: entrypoint serves `GET /health` |
 | Supabase-ready `DATABASE_URL` handling | `backend/app/db/database_url.py` + `session.py` (normalises `postgres://`, strips `sslmode`, disables asyncpg prepared-statement cache on the 6543 transaction pooler, enables TLS for Supabase hosts) | Unit tests for direct + pooler URLs |
 | Schema ownership | Existing Alembic migrations (`backend/app/db/migrations`) — run against Supabase; no separate Supabase-CLI migration set to drift out of sync | Backend test suite (23+ tests) uses the same models |
 | Env var templates | `backend/.env.example`, `frontend/.env.example` | — |
@@ -95,8 +95,9 @@ python -m app.utils.seed_rates   # optional: load the Ethiopian rate library
 **Option B — Vercel serverless (experimental, already wired)**
 
 - Create a *separate* Vercel project with **Root Directory = `backend/`**.
-  `backend/vercel.json` + `backend/api/index.py` are ready; Python 3.11,
-  60-second functions, all routes rewritten to the FastAPI app.
+  `backend/vercel.json` + `backend/api/index.py` are ready; they use
+  Vercel's managed Python 3.12 runtime (see `backend/.python-version`)
+  with 60-second functions, and all routes are rewritten to the FastAPI app.
 - Set the same three environment variables as above.
 - Caveats: ephemeral filesystem (uploads do not persist — see limitations),
   heavier cold starts/bundle from `shapely`/`pdfplumber`/`ezdxf`, function
