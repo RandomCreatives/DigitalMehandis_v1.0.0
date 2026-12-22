@@ -1,12 +1,54 @@
+from urllib.parse import urlparse
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from loguru import logger
 from app.core.config import get_settings
 from app.core.modules.loader import load_modules, _error_detail
+from app.db.database_url import normalize_database_url
 from app.db.session import get_engine
 
 settings = get_settings()
+
+
+def _database_url_shape() -> dict:
+    """Sanitized shape of DATABASE_URL for /health diagnostics.
+
+    Reports scheme / normalized scheme / host class / port only —
+    never credentials — so a misconfigured env var (e.g. a non-Postgres
+    URL stored as DATABASE_URL, which SQLAlchemy rejects with a plain
+    NoSuchModuleError) is diagnosable from /health alone.
+    """
+    try:
+        raw = get_settings().DATABASE_URL or ""
+        parsed = urlparse(raw.strip())
+        hostname = parsed.hostname or ""
+        if "pooler.supabase.com" in hostname:
+            host_class = "supabase-pooler"
+        elif hostname.endswith("supabase.co"):
+            host_class = "supabase-direct"
+        elif hostname in {"localhost", "127.0.0.1"}:
+            host_class = "localhost"
+        elif hostname:
+            host_class = "other"
+        else:
+            host_class = "none"
+        try:
+            port = parsed.port
+        except ValueError:
+            port = "invalid"
+        normalized_url, _ = normalize_database_url(raw)
+        return {
+            "scheme": parsed.scheme or None,
+            "normalized_scheme": urlparse(normalized_url).scheme or None,
+            "host_class": host_class,
+            "port": port,
+            "has_credentials": bool(parsed.username),
+        }
+    except Exception as exc:  # noqa: BLE001 - diagnostics must never fail /health
+        return {"shape_error": type(exc).__name__}
+
 
 def create_app() -> FastAPI:
     app = FastAPI(
@@ -49,9 +91,13 @@ def create_app() -> FastAPI:
         # "database driver/config OK".
         try:
             get_engine()
-            database = {"engine_ok": True}
+            database = {"engine_ok": True, "url": _database_url_shape()}
         except Exception as exc:  # noqa: BLE001 - diagnostic by design
-            database = {"engine_ok": False, "error": _error_detail(exc)}
+            database = {
+                "engine_ok": False,
+                "error": _error_detail(exc),
+                "url": _database_url_shape(),
+            }
         return {
             "status": "ok",
             "service": "Digital Mehandis",

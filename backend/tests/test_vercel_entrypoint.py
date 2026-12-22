@@ -33,7 +33,28 @@ def test_health_reports_no_failed_modules():
     resp = client.get("/health")
     assert resp.status_code == 200
     assert resp.json()["failed_modules"] == []
-    assert resp.json()["database"] == {"engine_ok": True}
+    database = resp.json()["database"]
+    assert database["engine_ok"] is True
+    assert database["url"]["normalized_scheme"] == "sqlite+aiosqlite"
+
+
+def test_database_url_shape_reports_scheme_without_credentials(monkeypatch):
+    import app.main as main_module
+
+    monkeypatch.setattr(
+        main_module,
+        "get_settings",
+        lambda: type(
+            "S",
+            (),
+            {"DATABASE_URL": "https://gjjlqilmsuzmuwdwdjcn.supabase.co"},
+        )(),
+    )
+    shape = main_module._database_url_shape()
+    assert shape["scheme"] == "https"
+    assert shape["normalized_scheme"] == "https"
+    assert shape["host_class"] == "supabase-direct"
+    assert shape["has_credentials"] is False
 
 
 def test_runtime_requirements_exclude_dev_and_heavy_deps():
