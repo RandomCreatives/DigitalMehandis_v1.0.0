@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, 
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
-from app.db.session import get_db, AsyncSessionLocal
+from app.db.session import get_db, get_session_local
 from app.db.models import Drawing, Project, User
 from app.db.models_phase2 import BOQItem
 from app.db.models_phase3 import (
@@ -43,7 +43,7 @@ async def _get_drawing(drawing_id: UUID, project_id: UUID, db: AsyncSession) -> 
     return drawing
 
 async def process_drawing_task(project_id: UUID, drawing_id: UUID, file_path: str, discipline: str, is_dxf: bool):
-    async with AsyncSessionLocal() as db:
+    async with get_session_local()() as db:
         try:
             await ExtractionService.extract_from_drawing(
                 project_id=project_id,

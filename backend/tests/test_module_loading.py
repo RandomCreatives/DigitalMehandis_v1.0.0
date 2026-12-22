@@ -114,3 +114,21 @@ def test_loader_records_module_import_failures_without_raising(tmp_path, monkeyp
     assert test_app.state.failed_module_errors == {
         f"{package_name}.broken": "ImportError"
     }
+
+
+def test_error_detail_names_missing_module_without_leaking_message():
+    from app.core.modules.loader import _error_detail
+
+    try:
+        try:
+            raise ModuleNotFoundError("No module named 'asyncpg'", name="asyncpg")
+        except ModuleNotFoundError as err:
+            raise RuntimeError(
+                "Can't load plugin: sqlalchemy.dialects:postgresql+asyncpg"
+            ) from err
+    except RuntimeError as exc:
+        detail = _error_detail(exc)
+
+    assert detail == "RuntimeError caused by ModuleNotFoundError(missing:asyncpg)"
+    # Exception messages (which may embed connection details) never leak.
+    assert "sqlalchemy.dialects" not in detail
