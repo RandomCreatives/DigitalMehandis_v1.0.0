@@ -15,9 +15,12 @@ python-dotenv==1.0.1
 loguru==0.7.2
 greenlet==3.5.6
 openpyxl==3.1.2
-reportlab==4.1.0
 pyyaml==6.0.1
-pdfplumber==0.11.9
+# NOTE: pdfplumber and reportlab are intentionally NOT bundled on Vercel
+# (see requirements-dev.txt): the serverless bundle must stay under
+# Vercel's size limit or its optimizer prunes needed dependencies and
+# modules fail to load. PDF text extraction / PDF export are therefore
+# unavailable on Vercel; DXF and Excel paths are unaffected.
 
 # ── Phase 2: DXF support ──────────────────────────────────────────────────────
 ezdxf==1.3.4

@@ -48,7 +48,7 @@ def test_runtime_requirements_exclude_dev_and_heavy_deps():
         for line in (backend_dir / "requirements.txt").read_text(encoding="utf-8").splitlines()
         if line.strip() and not line.strip().startswith("#")
     ]
-    for banned in ("pytest", "shapely", "psycopg2", "alembic", "aiosqlite", "httpx", "uvicorn[standard]"):
+    for banned in ("pytest", "shapely", "psycopg2", "alembic", "aiosqlite", "httpx", "uvicorn[standard]", "pdfplumber", "reportlab"):
         assert not any(line.startswith(banned) for line in lines), banned
     dev_text = (backend_dir / "requirements-dev.txt").read_text(encoding="utf-8")
     assert "-r requirements.txt" in dev_text
