@@ -4,7 +4,7 @@ Aligned with MoUDC classification codes.
 Run once after migrations: python -m app.utils.seed_rates
 """
 import asyncio
-from app.db.session import AsyncSessionLocal
+from app.db.session import get_session_local
 from app.db.models import Rate
 
 RATES = [
@@ -29,7 +29,7 @@ RATES = [
 ]
 
 async def seed():
-    async with AsyncSessionLocal() as db:
+    async with get_session_local()() as db:
         for r in RATES:
             rate = Rate(**r, project_id=None)
             db.add(rate)

@@ -75,6 +75,28 @@ except Exception:
     pass
 
 
+def _error_detail(exc: BaseException) -> str:
+    """Summarise an import failure chain with exception TYPE names only.
+
+    Messages are never included (they may embed connection strings);
+    for ``ModuleNotFoundError`` the missing module name is included,
+    which is safe and usually pinpoints the root cause (e.g. a pruned
+    ``asyncpg``/``greenlet`` in a serverless bundle).
+    """
+    parts = [type(exc).__name__]
+    cause = exc.__cause__
+    hops = 0
+    while cause is not None and hops < 3:
+        label = type(cause).__name__
+        missing = getattr(cause, "name", None)
+        if isinstance(cause, ImportError) and missing:
+            label += f"(missing:{missing})"
+        parts.append(label)
+        cause = cause.__cause__
+        hops += 1
+    return " caused by ".join(parts)
+
+
 def load_modules(app: FastAPI, modules_package: str, prefix: str = "/api/v1") -> list[str]:
     """
     Discover and register top-level feature modules.
@@ -107,10 +129,10 @@ def load_modules(app: FastAPI, modules_package: str, prefix: str = "/api/v1") ->
         except Exception as exc:
             logger.exception(f"Failed to load module {module_name}")
             failures.append(module_name)
-            # Exception TYPE only (never the message — it may contain
-            # connection details); enough to diagnose missing deps vs
-            # bad configuration from /health in production.
-            failed_errors[module_name] = type(exc).__name__
+            # Exception type chain only (never messages — they may
+            # contain connection details); enough to diagnose missing
+            # deps vs bad configuration from /health in production.
+            failed_errors[module_name] = _error_detail(exc)
 
     app.state.failed_modules = failures
     app.state.failed_module_errors = failed_errors
