@@ -96,3 +96,14 @@ def test_cors_origins_are_normalised_and_include_production():
     assert "http://127.0.0.1:3000" in origins
     assert all(not origin.endswith("/") for origin in origins)
     assert len(origins) == len(set(origins))
+
+    import re
+
+    pattern = re.compile(settings.cors_origin_regex())
+    assert pattern.match("https://digitalmehandis.vercel.app")
+    assert pattern.match("https://digitalmehandis-emerkato.vercel.app")
+    assert pattern.match("https://digitalmehandis-git-main-emerkato.vercel.app")
+    assert pattern.match("https://digitalmehandis-j4tb6uyxo-emerkato.vercel.app")
+    assert not pattern.match("https://digitalmehandisevil.vercel.app")
+    assert not pattern.match("https://digitalmehandis.evil.com")
+    assert not pattern.match("https://someone-else.vercel.app")

@@ -34,6 +34,16 @@ class Settings(BaseSettings):
                 origins.append(origin)
         return origins
 
+    def cors_origin_regex(self) -> str:
+        """Regex for this project's own Vercel domains.
+
+        Covers the production domain plus team/git/deployment aliases such
+        as ``digitalmehandis-emerkato.vercel.app`` and
+        ``digitalmehandis-git-main-emerkato.vercel.app``, without opening
+        CORS to unrelated Vercel deployments.
+        """
+        return r"^https://digitalmehandis(-[-\w]+)?\.vercel\.app$"
+
 
 @lru_cache
 def get_settings() -> Settings:
