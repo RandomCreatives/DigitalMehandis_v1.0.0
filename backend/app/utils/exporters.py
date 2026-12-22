@@ -6,10 +6,10 @@ from datetime import datetime
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment, numbers
 from openpyxl.utils import get_column_letter
-from reportlab.lib.pagesizes import A4
-from reportlab.lib import colors
-from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
-from reportlab.lib.styles import getSampleStyleSheet
+
+# NOTE: reportlab is imported lazily inside export_boq_pdf() — it is not
+# part of the slim Vercel runtime bundle (see requirements-dev.txt), and
+# a top-level import would break every module that imports exporters.
 
 
 # ── Colour constants ──────────────────────────────────────────────────────────
@@ -133,6 +133,13 @@ def export_bbs_excel(bars: list[dict], cutting_list: list[dict], project_name: s
 
 
 def export_boq_pdf(boq: dict, project_name: str) -> bytes:
+    # Lazy import: reportlab ships only in full/local installs
+    # (requirements-dev.txt), not in the Vercel serverless bundle.
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib import colors
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+    from reportlab.lib.styles import getSampleStyleSheet
+
     buf = io.BytesIO()
     doc = SimpleDocTemplate(buf, pagesize=A4, title=f"BOQ — {project_name}")
     styles = getSampleStyleSheet()

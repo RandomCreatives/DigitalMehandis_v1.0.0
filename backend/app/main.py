@@ -45,6 +45,7 @@ def create_app() -> FastAPI:
             "service": "Digital Mehandis",
             "version": "3.0.0",
             "failed_modules": failed_modules,
+            "failed_module_errors": getattr(app.state, "failed_module_errors", {}),
         }
 
     return app

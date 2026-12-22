@@ -18,6 +18,28 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+# Force-include packages that SQLAlchemy/FastAPI load dynamically via
+# importlib (database driver, greenlet bridges, bcrypt, email-validator)
+# so bundlers that prune "unused" dependencies keep them in the
+# serverless bundle. Guarded: a missing optional dep must not prevent
+# the app (and /health) from starting.
+try:
+    import asyncpg  # noqa: F401,E402
+except Exception:
+    pass
+try:
+    import greenlet  # noqa: F401,E402
+except Exception:
+    pass
+try:
+    import bcrypt  # noqa: F401,E402
+except Exception:
+    pass
+try:
+    import email_validator  # noqa: F401,E402
+except Exception:
+    pass
+
 from app.main import app as _fastapi_app  # noqa: E402
 
 # Vercel's Python runtime detects the entrypoint by looking for a

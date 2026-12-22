@@ -111,3 +111,6 @@ def test_loader_records_module_import_failures_without_raising(tmp_path, monkeyp
 
     assert failed == [f"{package_name}.broken"]
     assert test_app.state.failed_modules == failed
+    assert test_app.state.failed_module_errors == {
+        f"{package_name}.broken": "ImportError"
+    }

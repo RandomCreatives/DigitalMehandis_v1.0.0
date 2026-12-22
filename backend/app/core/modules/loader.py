@@ -83,7 +83,8 @@ def load_modules(app: FastAPI, modules_package: str, prefix: str = "/api/v1") ->
     here would register duplicate routes.
 
     A module that fails to import is logged and recorded on
-    ``app.state.failed_modules`` (and returned) instead of aborting app
+    ``app.state.failed_modules`` (and returned; exception type names in
+    ``app.state.failed_module_errors``) instead of aborting app
     startup: in the serverless deployment one optional feature module
     must not take down authentication and /health with it. Locally, all
     modules are expected to load and ``failed_modules`` stays empty
@@ -91,6 +92,7 @@ def load_modules(app: FastAPI, modules_package: str, prefix: str = "/api/v1") ->
     """
     package = importlib.import_module(modules_package)
     failures: list[str] = []
+    failed_errors: dict[str, str] = {}
 
     for _, module_name, _ in pkgutil.iter_modules(
         package.__path__, package.__name__ + "."
@@ -102,11 +104,16 @@ def load_modules(app: FastAPI, modules_package: str, prefix: str = "/api/v1") ->
             if isinstance(router, APIRouter):
                 app.include_router(router, prefix=prefix)
                 logger.info(f"Successfully loaded module: {module_name}")
-        except Exception:
+        except Exception as exc:
             logger.exception(f"Failed to load module {module_name}")
             failures.append(module_name)
+            # Exception TYPE only (never the message — it may contain
+            # connection details); enough to diagnose missing deps vs
+            # bad configuration from /health in production.
+            failed_errors[module_name] = type(exc).__name__
 
     app.state.failed_modules = failures
+    app.state.failed_module_errors = failed_errors
     if failures:
         logger.error(
             "API started in degraded mode; failed module(s): "

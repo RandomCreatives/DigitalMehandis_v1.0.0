@@ -101,9 +101,11 @@ python -m app.utils.seed_rates   # optional: load the Ethiopian rate library
   with 60-second functions, and all routes are rewritten to the FastAPI app.
 - Set the same three environment variables as above.
 - Caveats: ephemeral filesystem (uploads do not persist — see limitations),
-  heavier cold starts/bundle from `pdfplumber`/`ezdxf` (keep
-  `requirements.txt` runtime-only — dev/test/migration deps live in
-  `requirements-dev.txt` — so the bundle stays under Vercel's size limit), function
+  heavier cold starts/bundle from `ezdxf` (keep `requirements.txt`
+  runtime-only — dev/test/migration deps and the `pdfplumber`/`reportlab`
+  PDF extras live in `requirements-dev.txt` — so the bundle stays under
+  Vercel's size limit; PDF text extraction and PDF export are therefore
+  unavailable on Vercel, while DXF/Excel paths work), function
   time limits on long exports.
 
 ### 4. Deploy the frontend on Vercel
