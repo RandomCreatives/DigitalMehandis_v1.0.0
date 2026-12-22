@@ -33,6 +33,7 @@ def test_health_reports_no_failed_modules():
     resp = client.get("/health")
     assert resp.status_code == 200
     assert resp.json()["failed_modules"] == []
+    assert resp.json()["database"] == {"engine_ok": True}
 
 
 def test_runtime_requirements_exclude_dev_and_heavy_deps():
