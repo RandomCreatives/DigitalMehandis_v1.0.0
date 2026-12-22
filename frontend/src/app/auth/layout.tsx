@@ -45,8 +45,8 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
               <Layers size={16} className="text-white" />
             </div>
             <div>
-              <span className="font-bold text-sm" style={{ color: textPri }}>Ethio-QS Engine</span>
-              <span className="hidden sm:inline text-xs ml-2" style={{ color: textFaint }}>Federated Data Design</span>
+              <span className="font-bold text-sm" style={{ color: textPri }}>Digital Mehandis</span>
+              <span className="hidden sm:inline text-xs ml-2" style={{ color: textFaint }}>Construction QS Automation</span>
             </div>
           </Link>
 
@@ -93,8 +93,8 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
             <div className="w-5 h-5 rounded flex items-center justify-center" style={{ background: "rgba(235,105,5,0.8)" }}>
               <Layers size={11} className="text-white" />
             </div>
-            <span style={{ color: textPri }} className="font-semibold">Ethio-QS Engine</span>
-            <span>· Federated Data Design for Building Construction</span>
+            <span style={{ color: textPri }} className="font-semibold">Digital Mehandis</span>
+            <span>· Quantity takeoff, BOQ &amp; bar bending schedules</span>
           </div>
           <div className="flex items-center gap-5">
             <Link href="/" className="hover:text-orange-400 transition-colors">Home</Link>
