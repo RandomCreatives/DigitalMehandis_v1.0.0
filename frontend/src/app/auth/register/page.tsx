@@ -2,19 +2,25 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { Eye, EyeOff } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
+import { getApiErrorMessage } from "@/lib/api";
 import { useTheme } from "@/components/ThemeProvider";
 
-const ROLES = ["STUDENT", "QS_PROFESSIONAL", "CONTRACTOR"];
+const ROLES = [
+  { value: "QS_PROFESSIONAL", label: "Quantity Surveyor / QS Professional" },
+  { value: "STUDENT", label: "Student" },
+  { value: "CONTRACTOR", label: "Contractor" },
+];
 
 export default function RegisterPage() {
   const router   = useRouter();
   const register = useAuthStore((s) => s.register);
-  const login    = useAuthStore((s) => s.login);
   const { theme } = useTheme();
   const dark = theme === "dark";
 
-  const [form, setForm] = useState({ email: "", password: "", full_name: "", organization: "", role: "STUDENT" });
+  const [form, setForm] = useState({ email: "", password: "", full_name: "", organization: "", role: "QS_PROFESSIONAL" });
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError]     = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -29,22 +35,52 @@ export default function RegisterPage() {
 
   function update(field: string, value: string) { setForm((f) => ({ ...f, [field]: value })); }
 
+  const passwordChecks = {
+    length: form.password.length >= 8,
+    letter: /[A-Za-z]/.test(form.password),
+    number: /\d/.test(form.password),
+  };
+  const passwordValid = passwordChecks.length && passwordChecks.letter && passwordChecks.number;
+
   async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault(); setError(""); setLoading(true);
+    e.preventDefault(); setError("");
+
+    const email = form.email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setError("Please enter a valid email address.");
+      return;
+    }
+    if (!passwordValid) {
+      setError("Your password needs at least 8 characters, including a letter and a number.");
+      return;
+    }
+
+    setLoading(true);
     try {
-      await register(form);
-      await login(form.email, form.password);
+      await register({
+        email,
+        password: form.password,
+        full_name: form.full_name.trim() || undefined,
+        organization: form.organization.trim() || undefined,
+        role: form.role,
+      });
       router.push("/dashboard");
-    } catch (err: unknown) {
-      const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
-      if (typeof detail === "string") setError(detail);
-      else if (Array.isArray(detail)) setError(detail.map((e: { msg?: string }) => e.msg ?? String(e)).join(", "));
-      else setError("Registration failed. Please try again.");
+      router.refresh();
+    } catch (err) {
+      setError(getApiErrorMessage(err, "Registration failed. Please try again."));
     } finally { setLoading(false); }
   }
 
+  const inputClass =
+    "w-full rounded-lg px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-orange-500/40 transition-all";
   const inputStyle = { background: inputBg, border: `1px solid ${inputBdr}`, color: inputTxt };
   const labelStyle = { color: textFaint };
+
+  const textFields = [
+    { label: "Full Name (optional)", field: "full_name", type: "text", required: false, auto: "name", placeholder: "Your name" },
+    { label: "Email", field: "email", type: "email", required: true, auto: "email", placeholder: "you@example.com" },
+    { label: "Organization (optional)", field: "organization", type: "text", required: false, auto: "organization", placeholder: "Company or university" },
+  ];
 
   return (
     <div className="w-full max-w-md">
@@ -53,19 +89,17 @@ export default function RegisterPage() {
 
         <div>
           <h2 className="text-2xl font-bold" style={{ color: textPri }}>Create Account</h2>
-          <p className="text-sm mt-1" style={{ color: textMuted }}>Join EthioQS — it&apos;s free</p>
+          <p className="text-sm mt-1" style={{ color: textMuted }}>Join Digital Mehandis — it&apos;s free</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          {[
-            { label: "Full Name",              field: "full_name",    type: "text",  required: true },
-            { label: "Email",                  field: "email",        type: "email", required: true },
-            { label: "Organization (optional)",field: "organization", type: "text",  required: false },
-          ].map(({ label, field, type, required }) => (
+          {textFields.map(({ label, field, type, required, auto, placeholder }) => (
             <div key={field}>
-              <label className="block text-xs font-semibold uppercase tracking-wide mb-1.5" style={labelStyle}>{label}</label>
-              <input type={type} required={required}
-                className="w-full rounded-lg px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-orange-500/40 transition-all"
+              <label htmlFor={`register-${field}`} className="block text-xs font-semibold uppercase tracking-wide mb-1.5" style={labelStyle}>{label}</label>
+              <input
+                id={`register-${field}`}
+                type={type} required={required} autoComplete={auto} placeholder={placeholder}
+                className={inputClass}
                 style={inputStyle}
                 value={form[field as keyof typeof form]}
                 onChange={(e) => update(field, e.target.value)}
@@ -74,25 +108,45 @@ export default function RegisterPage() {
           ))}
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wide mb-1.5" style={labelStyle}>Role</label>
-            <select className="w-full rounded-lg px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-orange-500/40 transition-all"
-              style={inputStyle} value={form.role} onChange={(e) => update("role", e.target.value)}>
-              {ROLES.map((r) => <option key={r} value={r}>{r.replace(/_/g, " ")}</option>)}
+            <label htmlFor="register-role" className="block text-xs font-semibold uppercase tracking-wide mb-1.5" style={labelStyle}>I am a…</label>
+            <select id="register-role" className={inputClass} style={inputStyle} value={form.role} onChange={(e) => update("role", e.target.value)}>
+              {ROLES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
             </select>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wide mb-1.5" style={labelStyle}>Password</label>
-            <input type="password" autoComplete="new-password" required
-              className="w-full rounded-lg px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-orange-500/40 transition-all"
-              style={inputStyle}
-              value={form.password}
-              onChange={(e) => update("password", e.target.value)}
-            />
-            <p className="text-xs mt-1" style={{ color: textFaint }}>Min 8 chars, 1 uppercase, 1 number, 1 special character</p>
+            <label htmlFor="register-password" className="block text-xs font-semibold uppercase tracking-wide mb-1.5" style={labelStyle}>Password</label>
+            <div className="relative">
+              <input
+                id="register-password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="new-password" required placeholder="Create a password"
+                className={`${inputClass} pr-11`}
+                style={inputStyle}
+                value={form.password}
+                onChange={(e) => update("password", e.target.value)}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5"
+                style={{ color: textMuted }}
+              >
+                {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+              </button>
+            </div>
+            <div className="text-xs mt-1.5 space-y-0.5" style={{ color: textFaint }}>
+              <p style={{ color: passwordChecks.length ? "#22c55e" : undefined }}>{passwordChecks.length ? "✓" : "•"} At least 8 characters</p>
+              <p style={{ color: passwordChecks.letter && passwordChecks.number ? "#22c55e" : undefined }}>{passwordChecks.letter && passwordChecks.number ? "✓" : "•"} Include a letter and a number</p>
+            </div>
           </div>
 
-          {error && <p className="text-sm" style={{ color: "#eb6905" }}>{error}</p>}
+          {error && (
+            <p role="alert" className="text-sm rounded-lg px-3 py-2" style={{ color: "#eb6905", background: "rgba(235,105,5,0.10)" }}>
+              {error}
+            </p>
+          )}
 
           <button type="submit" disabled={loading}
             className="w-full font-semibold py-3 rounded-lg text-white transition-all hover:scale-[1.02] disabled:opacity-50"

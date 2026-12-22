@@ -9,8 +9,8 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const IDLE_TIMEOUT_MS = 3 * 60 * 1000; // 3 minutes
-const WARN_BEFORE_MS  = 30 * 1000;     // warn 30s before logout
+const IDLE_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes
+const WARN_BEFORE_MS  = 60 * 1000;      // warn 60s before logout
 
 const TOP_NAV = [
   { label: "Projects", href: "/dashboard", icon: LayoutDashboard },
@@ -41,7 +41,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
     // Warn 30s before logout
     warnRef.current = setTimeout(() => {
-      setSecondsLeft(30);
+      setSecondsLeft(60);
       countRef.current = setInterval(() => {
         setSecondsLeft((s) => {
           if (s === null || s <= 1) {

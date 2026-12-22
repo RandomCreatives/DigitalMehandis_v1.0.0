@@ -2,7 +2,9 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { Eye, EyeOff } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
+import { getApiErrorMessage } from "@/lib/api";
 import { useTheme } from "@/components/ThemeProvider";
 
 export default function LoginPage() {
@@ -11,10 +13,11 @@ export default function LoginPage() {
   const { theme } = useTheme();
   const dark = theme === "dark";
 
-  const [email, setEmail]     = useState("");
+  const [email, setEmail]       = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError]     = useState("");
-  const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [error, setError]       = useState("");
+  const [loading, setLoading]   = useState(false);
 
   const glassBg  = dark ? "rgba(255,255,255,0.05)" : "rgba(255,255,255,0.85)";
   const glassBdr = dark ? "rgba(255,255,255,0.10)" : "rgba(9,20,38,0.12)";
@@ -28,10 +31,18 @@ export default function LoginPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(""); setLoading(true);
-    try { await login(email, password); router.push("/dashboard"); }
-    catch { setError("Invalid email or password."); }
-    finally { setLoading(false); }
+    try {
+      await login(email, password);
+      router.push("/dashboard");
+      router.refresh();
+    } catch (err) {
+      setError(getApiErrorMessage(err, "Sign-in failed. Please try again."));
+    } finally { setLoading(false); }
   }
+
+  const inputClass =
+    "w-full rounded-lg px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-orange-500/40 transition-all";
+  const inputStyle = { background: inputBg, border: `1px solid ${inputBdr}`, color: inputTxt };
 
   return (
     <div className="w-full max-w-md">
@@ -40,29 +51,57 @@ export default function LoginPage() {
 
         <div>
           <h2 className="text-2xl font-bold" style={{ color: textPri }}>Sign in</h2>
-          <p className="text-sm mt-1" style={{ color: textMuted }}>Welcome back to EthioQS</p>
+          <p className="text-sm mt-1" style={{ color: textMuted }}>Welcome back to Digital Mehandis</p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {[
-            { label: "Email",    type: "email",    value: email,    setter: setEmail,    auto: "email" },
-            { label: "Password", type: "password", value: password, setter: setPassword, auto: "current-password" },
-          ].map(({ label, type, value, setter, auto }) => (
-            <div key={label}>
-              <label className="block text-xs font-semibold uppercase tracking-wide mb-1.5" style={{ color: textFaint }}>{label}</label>
-              <input
-                type={type}
-                autoComplete={auto}
-                className="w-full rounded-lg px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-orange-500/40 transition-all"
-                style={{ background: inputBg, border: `1px solid ${inputBdr}`, color: inputTxt }}
-                value={value}
-                onChange={(e) => setter(e.target.value)}
-                required
-              />
-            </div>
-          ))}
+        <form onSubmit={handleSubmit} className="space-y-4" noValidate={false}>
+          <div>
+            <label htmlFor="login-email" className="block text-xs font-semibold uppercase tracking-wide mb-1.5" style={{ color: textFaint }}>Email</label>
+            <input
+              id="login-email"
+              type="email"
+              autoComplete="email"
+              autoFocus
+              required
+              placeholder="you@example.com"
+              className={inputClass}
+              style={inputStyle}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </div>
 
-          {error && <p className="text-sm" style={{ color: "#eb6905" }}>{error}</p>}
+          <div>
+            <label htmlFor="login-password" className="block text-xs font-semibold uppercase tracking-wide mb-1.5" style={{ color: textFaint }}>Password</label>
+            <div className="relative">
+              <input
+                id="login-password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
+                required
+                placeholder="Your password"
+                className={`${inputClass} pr-11`}
+                style={inputStyle}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5"
+                style={{ color: textMuted }}
+              >
+                {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+              </button>
+            </div>
+          </div>
+
+          {error && (
+            <p role="alert" className="text-sm rounded-lg px-3 py-2" style={{ color: "#eb6905", background: "rgba(235,105,5,0.10)" }}>
+              {error}
+            </p>
+          )}
 
           <button type="submit" disabled={loading}
             className="w-full font-semibold py-3 rounded-lg text-white transition-all hover:scale-[1.02] disabled:opacity-50"
@@ -73,7 +112,7 @@ export default function LoginPage() {
 
         <p className="text-sm text-center" style={{ color: textMuted }}>
           No account?{" "}
-          <Link href="/auth/register" className="font-semibold hover:underline" style={{ color: "#eb6905" }}>Register</Link>
+          <Link href="/auth/register" className="font-semibold hover:underline" style={{ color: "#eb6905" }}>Create one — it takes a minute</Link>
         </p>
       </div>
     </div>

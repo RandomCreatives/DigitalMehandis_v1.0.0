@@ -1,11 +1,59 @@
 import axios from "axios";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(
+  /\/+$/,
+  ""
+);
 
 export const api = axios.create({
   baseURL: `${API_URL}/api/v1`,
   headers: { "Content-Type": "application/json" },
 });
+
+/** Turn an unknown axios/network failure into a message a person can act on. */
+export function getApiErrorMessage(
+  error: unknown,
+  fallback = "Something went wrong. Please try again."
+): string {
+  if (axios.isAxiosError(error)) {
+    if (!error.response) {
+      return "Cannot connect to the server. Please check your connection and try again.";
+    }
+
+    const detail: unknown = error.response.data?.detail;
+    if (typeof detail === "string" && detail.trim()) return detail;
+    if (Array.isArray(detail)) {
+      const messages = detail
+        .map((item) => {
+          if (typeof item === "string") return item;
+          if (item && typeof item === "object" && "msg" in item) {
+            return String((item as { msg?: unknown }).msg ?? "");
+          }
+          return "";
+        })
+        .filter(Boolean);
+      if (messages.length) return messages.join(" ");
+    }
+
+    switch (error.response.status) {
+      case 401:
+        return "Invalid email or password. Please check them and try again.";
+      case 409:
+        return "An account with this email already exists. Please sign in instead.";
+      case 422:
+        return "Please check your details and try again.";
+      case 503:
+        return "The service is temporarily unavailable. Please try again in a moment.";
+      default:
+        return error.response.status >= 500
+          ? "The server had a problem. Please try again in a moment."
+          : fallback;
+    }
+  }
+
+  if (error instanceof Error && error.message.trim()) return error.message;
+  return fallback;
+}
 
 // Attach access token to every request
 api.interceptors.request.use((config) => {
@@ -16,12 +64,23 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// Auto-refresh on 401
+// Auto-refresh on 401 (except for the auth endpoints themselves)
 api.interceptors.response.use(
   (res) => res,
   async (error) => {
     const original = error.config;
-    if (error.response?.status === 401 && !original._retry) {
+    const url: string = original?.url ?? "";
+    const isAuthEndpoint =
+      url.includes("/auth/login") ||
+      url.includes("/auth/register") ||
+      url.includes("/auth/refresh-token");
+
+    if (
+      error.response?.status === 401 &&
+      original &&
+      !original._retry &&
+      !isAuthEndpoint
+    ) {
       original._retry = true;
       const refresh = localStorage.getItem("refresh_token");
       if (refresh) {
@@ -32,8 +91,9 @@ api.interceptors.response.use(
           original.headers.Authorization = `Bearer ${data.access_token}`;
           return api(original);
         } catch {
-          localStorage.clear();
-          window.location.href = "/auth/login";
+          localStorage.removeItem("access_token");
+          localStorage.removeItem("refresh_token");
+          if (typeof window !== "undefined") window.location.href = "/auth/login";
         }
       }
     }
