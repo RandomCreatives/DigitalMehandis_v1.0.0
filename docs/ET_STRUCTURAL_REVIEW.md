@@ -123,6 +123,53 @@ Validated beam input (Pydantic: diameters, fit-inside-links, cover)
 - Drawing: schematic elevation with link ticks and dimensions; DXF with
   elevation + cross-section on named layers. Both labelled preliminary.
 
+## Building 3D assessment and Digital Mehandis v1 (2026-12-22)
+
+ET's "Building 3D" was re-inspected in the same Drive copy. Verified facts:
+there is **no WebGL and no Three.js/Babylon** — it is a custom Canvas-2D
+projection renderer (`building3D` identifiers/labels, plus per-member
+"Beam/Column/Floor/Stair · 3D preview" views). ET itself labels the
+principle: *"Show or hide reinforcement in this 3D view. BBS stays
+unchanged."*
+
+### Why Building 3D helps Digital Mehandis
+
+- **Coordination:** beams, columns, slabs, and stairs seen together expose
+  placement errors (missing/misaligned members) that 2D tables hide — and
+  Architectural + Structural share this same geometry, so one 3D view
+  serves both disciplines.
+- **Comprehension:** QSs, engineers, and clients grasp a frame faster in 3D
+  than in schedules; it also makes the *review* of generated quantities
+  faster and more trustworthy.
+- **Cross-checking:** member counts/lengths/areas read off the model can be
+  compared against Takeoff/BBS totals as a sanity check.
+- **Later disciplines:** Electrical/Sanitary runs and fixtures can be
+  overlaid on the same building volume for coordination.
+
+### Decision: 3D is a view, never the quantity source
+
+Adopted principle (mirrors ET's own label): the 3D view renders the model;
+**BOQ/BBS quantities remain authoritative only in reviewed Takeoff/BBS
+records.** The 3D preview computes no bill quantities and writes nothing.
+
+### Implemented v1 (clean-room, in this repo)
+
+`frontend/src/lib/structural3d.ts` plus the **Building 3D** tab
+(`structural-3d` route, next to Take-off/Bar Schedule):
+
+- Schematic frame generated from grid inputs (bays X/Y, floors, spacings,
+  floor height, member sizes) with element toggles (columns/beams/slabs)
+- Dependency-free orthographic SVG projection (painter's algorithm,
+  per-face shading): drag to rotate, Iso/Front/Side/Top presets, zoom,
+  hover labels per member, live counts/length/area summary
+- Explicitly labelled "preview only — BBS stays unchanged"
+
+Next steps when the shared Architectural+Structural element model lands:
+drive this view from captured project elements (not page inputs), add
+per-member previews linked to BBS/detailing records (beam preview for the
+beam-detailing POC first), then stairs, reinforcement-in-3D, and
+Electrical/Sanitary overlays.
+
 ## Limitations and next steps
 
 - This is quantity detailing, **not** structural design verification. Bar

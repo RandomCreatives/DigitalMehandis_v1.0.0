@@ -9,7 +9,7 @@ import {
   DollarSign, Database,
   Sparkles, ScrollText,
   ChevronLeft, ChevronRight, ChevronDown,
-  BookOpen,
+  BookOpen, Box,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -46,6 +46,7 @@ const GROUPS = [
 const STANDALONE_TABS = [
   { label: "Take-off",     slug: "takeoff", icon: Table2 },
   { label: "Bar Schedule", slug: "bbs",     icon: BarChart3 },
+  { label: "Building 3D",  slug: "structural-3d", icon: Box },
 ];
 
 // Flat list for prev/next navigation (all slugs in logical order)
