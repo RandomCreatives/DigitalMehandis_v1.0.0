@@ -1,7 +1,10 @@
 # Deployment: Vercel (frontend) + Supabase (database)
 
 Date: 2026-12-21 · Status: **code-side setup complete and locally tested;
-account/project creation is a one-time manual step (see below).**
+Supabase project `DigitalMehandis` (eu-west-2) created and schema applied
+2026-12-22 (migration `initial_digital_mehandis_schema`: 31 tables, Row
+Level Security enabled on all). Remaining manual steps: provider env vars
+and deployments (see below).**
 
 ## Target architecture
 
@@ -53,17 +56,24 @@ Notes:
    - **Transaction pooler** (port `6543`) — use this for serverless/short-lived
      backend connections. The app handles both (see `database_url.py`).
 
-### 2. Run the schema migrations against Supabase (from your machine)
+### 2. Schema — already applied to the `DigitalMehandis` project
+
+The 31-table schema was generated from the SQLAlchemy models and applied
+2026-12-22 as Supabase migration `initial_digital_mehandis_schema`, with
+Row Level Security enabled on every table (no permissive policies: the
+backend connects directly as the table owner via the pooler; the public
+PostgREST roles get no access). Verify in the Supabase dashboard
+(**Table Editor**) — all app tables in the `public` schema.
+
+For any *fresh* Supabase project, apply the schema the same way, or from
+your machine against its connection string (never commit `.env`):
 
 ```bash
 cd backend
-# put the Supabase URL in backend/.env as DATABASE_URL (never commit .env)
+# put the Supabase URL in backend/.env as DATABASE_URL
 alembic upgrade head
 python -m app.utils.seed_rates   # optional: load the Ethiopian rate library
 ```
-
-Verify in the Supabase dashboard (**Table Editor**) that the app's tables
-appear in the `public` schema.
 
 ### 3. Deploy the backend
 
