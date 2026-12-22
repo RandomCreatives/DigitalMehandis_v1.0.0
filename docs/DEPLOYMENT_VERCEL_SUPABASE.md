@@ -70,6 +70,7 @@ your machine against its connection string (never commit `.env`):
 
 ```bash
 cd backend
+pip install -r requirements-dev.txt   # runtime deps + alembic/test tooling
 # put the Supabase URL in backend/.env as DATABASE_URL
 alembic upgrade head
 python -m app.utils.seed_rates   # optional: load the Ethiopian rate library
@@ -100,7 +101,9 @@ python -m app.utils.seed_rates   # optional: load the Ethiopian rate library
   with 60-second functions, and all routes are rewritten to the FastAPI app.
 - Set the same three environment variables as above.
 - Caveats: ephemeral filesystem (uploads do not persist — see limitations),
-  heavier cold starts/bundle from `shapely`/`pdfplumber`/`ezdxf`, function
+  heavier cold starts/bundle from `pdfplumber`/`ezdxf` (keep
+  `requirements.txt` runtime-only — dev/test/migration deps live in
+  `requirements-dev.txt` — so the bundle stays under Vercel's size limit), function
   time limits on long exports.
 
 ### 4. Deploy the frontend on Vercel

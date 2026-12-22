@@ -25,8 +25,10 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
-    # Dynamically load all modules from app.modules
-    load_modules(app, "app.modules", prefix="/api/v1")
+    # Dynamically load all modules from app.modules. A module that fails
+    # to import is recorded (and reported by /health) instead of aborting
+    # startup — see app/core/modules/loader.py.
+    failed_modules = load_modules(app, "app.modules", prefix="/api/v1")
 
     @app.exception_handler(Exception)
     async def unhandled_exception_handler(_request: Request, exc: Exception):
@@ -38,7 +40,12 @@ def create_app() -> FastAPI:
 
     @app.get("/health")
     async def health():
-        return {"status": "ok", "service": "Digital Mehandis", "version": "3.0.0"}
+        return {
+            "status": "ok",
+            "service": "Digital Mehandis",
+            "version": "3.0.0",
+            "failed_modules": failed_modules,
+        }
 
     return app
 

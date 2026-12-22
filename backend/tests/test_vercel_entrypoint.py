@@ -25,6 +25,35 @@ def test_vercel_entrypoint_serves_health():
     assert resp.json()["status"] == "ok"
 
 
+def test_health_reports_no_failed_modules():
+    from fastapi.testclient import TestClient
+
+    module = _load_entrypoint()
+    client = TestClient(module.app, raise_server_exceptions=False)
+    resp = client.get("/health")
+    assert resp.status_code == 200
+    assert resp.json()["failed_modules"] == []
+
+
+def test_runtime_requirements_exclude_dev_and_heavy_deps():
+    """requirements.txt is bundled into the Vercel function (250 MB limit).
+
+    Regression guard: dev/test/migration-only packages must stay in
+    requirements-dev.txt, or the deployed bundle again exceeds the
+    serverless size limit and every invocation fails.
+    """
+    backend_dir = Path(__file__).resolve().parents[1]
+    lines = [
+        line.strip().lower()
+        for line in (backend_dir / "requirements.txt").read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.strip().startswith("#")
+    ]
+    for banned in ("pytest", "shapely", "psycopg2", "alembic", "aiosqlite", "httpx", "uvicorn[standard]"):
+        assert not any(line.startswith(banned) for line in lines), banned
+    dev_text = (backend_dir / "requirements-dev.txt").read_text(encoding="utf-8")
+    assert "-r requirements.txt" in dev_text
+
+
 def test_vercel_config_uses_managed_python_runtime():
     backend_dir = Path(__file__).resolve().parents[1]
     config = json.loads((backend_dir / "vercel.json").read_text(encoding="utf-8"))

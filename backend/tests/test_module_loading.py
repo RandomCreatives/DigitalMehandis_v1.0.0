@@ -3,7 +3,6 @@
 from collections import Counter
 from uuid import uuid4
 
-import pytest
 from fastapi import FastAPI
 from fastapi.routing import APIRoute
 
@@ -90,7 +89,14 @@ def test_loader_does_not_register_nested_routers_twice(tmp_path, monkeypatch):
     assert paths == ["/api/top"]
 
 
-def test_loader_raises_module_import_errors(tmp_path, monkeypatch):
+def test_loader_records_module_import_failures_without_raising(tmp_path, monkeypatch):
+    """A broken optional module must not abort app startup.
+
+    In the serverless deployment one feature module failing to import
+    (e.g. a pruned dependency) previously crashed every invocation,
+    including /health and sign-in. The loader now records the failure
+    on app.state.failed_modules and keeps serving the healthy modules.
+    """
     package_name = f"loader_broken_{uuid4().hex}"
     package = tmp_path / package_name
     package.mkdir()
@@ -100,5 +106,8 @@ def test_loader_raises_module_import_errors(tmp_path, monkeypatch):
     )
     monkeypatch.syspath_prepend(str(tmp_path))
 
-    with pytest.raises(RuntimeError, match=f"{package_name}.broken"):
-        load_modules(FastAPI(), package_name)
+    test_app = FastAPI()
+    failed = load_modules(test_app, package_name)
+
+    assert failed == [f"{package_name}.broken"]
+    assert test_app.state.failed_modules == failed
