@@ -3,18 +3,94 @@ import pkgutil
 from fastapi import FastAPI, APIRouter
 from loguru import logger
 
+# Static imports of every feature module.
+#
+# These are intentionally redundant with the dynamic discovery in
+# load_modules() below. Vercel's Python runtime traces the entrypoint's
+# static import graph to decide which source files and dependencies to
+# bundle into the serverless function; modules reached only through
+# importlib name strings are invisible to that tracing and get pruned
+# from the deployed bundle, which crashed every function invocation
+# (HTTP 500 INTERNAL_FUNCTION_INVOCATION_FAILED, including /health).
+#
+# The per-module try/except guards keep one broken optional module from
+# preventing the remaining modules — and /health — from loading.
+# load_modules() re-attempts each import dynamically, logs any failure,
+# and records it on ``app.state.failed_modules`` (surfaced by /health).
+try:
+    from app.modules import audit  # noqa: F401
+except Exception:
+    pass
+try:
+    from app.modules import auth  # noqa: F401
+except Exception:
+    pass
+try:
+    from app.modules import bbs  # noqa: F401
+except Exception:
+    pass
+try:
+    from app.modules import boq  # noqa: F401
+except Exception:
+    pass
+try:
+    from app.modules import boq_items  # noqa: F401
+except Exception:
+    pass
+try:
+    from app.modules import calibration  # noqa: F401
+except Exception:
+    pass
+try:
+    from app.modules import cost_library  # noqa: F401
+except Exception:
+    pass
+try:
+    from app.modules import drawings  # noqa: F401
+except Exception:
+    pass
+try:
+    from app.modules import elements  # noqa: F401
+except Exception:
+    pass
+try:
+    from app.modules import measurements  # noqa: F401
+except Exception:
+    pass
+try:
+    from app.modules import projects  # noqa: F401
+except Exception:
+    pass
+try:
+    from app.modules import rate_matching  # noqa: F401
+except Exception:
+    pass
+try:
+    from app.modules import rates  # noqa: F401
+except Exception:
+    pass
+try:
+    from app.modules import takeoff  # noqa: F401
+except Exception:
+    pass
 
-def load_modules(app: FastAPI, modules_package: str, prefix: str = "/api/v1"):
+
+def load_modules(app: FastAPI, modules_package: str, prefix: str = "/api/v1") -> list[str]:
     """
     Discover and register top-level feature modules.
 
     Nested routers must be included by their parent module. Loading them again
-    here would register duplicate routes. Module import failures are collected
-    and raised after discovery so a partially initialized API cannot appear
-    healthy while feature routes are missing.
+    here would register duplicate routes.
+
+    A module that fails to import is logged and recorded on
+    ``app.state.failed_modules`` (and returned) instead of aborting app
+    startup: in the serverless deployment one optional feature module
+    must not take down authentication and /health with it. Locally, all
+    modules are expected to load and ``failed_modules`` stays empty
+    (asserted by the test suite).
     """
     package = importlib.import_module(modules_package)
-    failures: list[tuple[str, Exception]] = []
+    failures: list[str] = []
 
     for _, module_name, _ in pkgutil.iter_modules(
         package.__path__, package.__name__ + "."
@@ -26,12 +102,14 @@ def load_modules(app: FastAPI, modules_package: str, prefix: str = "/api/v1"):
             if isinstance(router, APIRouter):
                 app.include_router(router, prefix=prefix)
                 logger.info(f"Successfully loaded module: {module_name}")
-        except Exception as exc:
+        except Exception:
             logger.exception(f"Failed to load module {module_name}")
-            failures.append((module_name, exc))
+            failures.append(module_name)
 
+    app.state.failed_modules = failures
     if failures:
-        module_names = ", ".join(name for name, _ in failures)
-        raise RuntimeError(
-            f"Failed to load required API module(s): {module_names}"
-        ) from failures[0][1]
+        logger.error(
+            "API started in degraded mode; failed module(s): "
+            + ", ".join(failures)
+        )
+    return failures

@@ -18,6 +18,10 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from app.main import app  # noqa: E402,F401
+from app.main import app as _fastapi_app  # noqa: E402
+
+# Vercel's Python runtime detects the entrypoint by looking for a
+# top-level ``app = ...`` assignment in this module.
+app = _fastapi_app
 
 __all__ = ["app"]
