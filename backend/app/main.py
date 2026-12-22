@@ -3,7 +3,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from loguru import logger
 from app.core.config import get_settings
-from app.core.modules.loader import load_modules
+from app.core.modules.loader import load_modules, _error_detail
+from app.db.session import get_engine
 
 settings = get_settings()
 
@@ -40,12 +41,24 @@ def create_app() -> FastAPI:
 
     @app.get("/health")
     async def health():
+        # Readiness probe: creating the engine loads the DB dialect
+        # (asyncpg) and parses DATABASE_URL without opening a
+        # connection. This is the step that previously failed at import
+        # time in the serverless bundle (NoSuchModuleError), taking
+        # every module down; reporting it here separates "app up" from
+        # "database driver/config OK".
+        try:
+            get_engine()
+            database = {"engine_ok": True}
+        except Exception as exc:  # noqa: BLE001 - diagnostic by design
+            database = {"engine_ok": False, "error": _error_detail(exc)}
         return {
             "status": "ok",
             "service": "Digital Mehandis",
             "version": "3.0.0",
             "failed_modules": failed_modules,
             "failed_module_errors": getattr(app.state, "failed_module_errors", {}),
+            "database": database,
         }
 
     return app
