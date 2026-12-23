@@ -10,13 +10,23 @@ shapes that SQLAlchemy's asyncpg dialect does not accept verbatim:
 - Transaction-pooler endpoints (Supavisor, port 6543): asyncpg's prepared
   statement cache must be disabled there, or pooled connections fail with
   "prepared statement does not exist" errors.
-- Supabase hosts require TLS, so ``ssl=True`` is set for them.
+- Supabase hosts require TLS, so an SSL context backed by certifi's
+  CA bundle is set for them (minimal serverless runtimes may lack a
+  system trust store at OpenSSL's default paths).
 
 This module is pure (no settings/database imports) so it is unit-testable
 without a live database.
 """
 
+import ssl
 from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
+
+try:
+    import certifi
+
+    _CA_FILE = certifi.where()
+except Exception:  # pragma: no cover - certifi is a runtime dependency
+    _CA_FILE = None
 
 _ASYNCPG_SCHEME = "postgresql+asyncpg"
 _PSYCOPG_ONLY_PARAMS = {"sslmode", "pgbouncer"}
@@ -67,7 +77,16 @@ def normalize_database_url(url: str) -> tuple[str, dict]:
         # statements_cached by asyncpg may not exist on the next checkout.
         connect_args["statement_cache_size"] = 0
     if is_supabase or sslmode == "require":
-        connect_args.setdefault("ssl", True)
+        # Explicit CA bundle via certifi: minimal serverless Python
+        # runtimes may lack a system trust store at OpenSSL's default
+        # paths, which makes verification fail (SSLCertVerificationError)
+        # even for publicly-signed pooler certificates.
+        if _CA_FILE:
+            connect_args.setdefault(
+                "ssl", ssl.create_default_context(cafile=_CA_FILE)
+            )
+        else:
+            connect_args.setdefault("ssl", True)
 
     normalized = urlunparse(
         (
