@@ -35,6 +35,7 @@ def test_health_reports_no_failed_modules():
     assert resp.json()["failed_modules"] == []
     database = resp.json()["database"]
     assert database["engine_ok"] is True
+    assert database["connect_ok"] is True
     assert database["url"]["normalized_scheme"] == "sqlite+aiosqlite"
 
 

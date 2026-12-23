@@ -132,3 +132,10 @@ def test_error_detail_names_missing_module_without_leaking_message():
     assert detail == "RuntimeError caused by ModuleNotFoundError(missing:asyncpg)"
     # Exception messages (which may embed connection details) never leak.
     assert "sqlalchemy.dialects" not in detail
+
+
+def test_error_detail_names_top_level_missing_module():
+    from app.core.modules.loader import _error_detail
+
+    exc = ModuleNotFoundError("No module named 'greenlet'", name="greenlet")
+    assert _error_detail(exc) == "ModuleNotFoundError(missing:greenlet)"

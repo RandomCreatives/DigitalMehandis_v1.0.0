@@ -83,15 +83,23 @@ def _error_detail(exc: BaseException) -> str:
     which is safe and usually pinpoints the root cause (e.g. a pruned
     ``asyncpg``/``greenlet`` in a serverless bundle).
     """
-    parts = [type(exc).__name__]
+    def label(err: BaseException) -> str:
+        text = type(err).__name__
+        missing = getattr(err, "name", None)
+        if isinstance(err, ImportError) and missing:
+            text += f"(missing:{missing})"
+        return text
+
+    parts = [label(exc)]
+    # SQLAlchemy wraps DBAPI errors (e.g. bad pooler password) in
+    # DBAPIError.orig — include its type (never its message/args).
+    orig = getattr(exc, "orig", None)
+    if orig is not None:
+        parts.append(label(orig))
     cause = exc.__cause__
     hops = 0
     while cause is not None and hops < 3:
-        label = type(cause).__name__
-        missing = getattr(cause, "name", None)
-        if isinstance(cause, ImportError) and missing:
-            label += f"(missing:{missing})"
-        parts.append(label)
+        parts.append(label(cause))
         cause = cause.__cause__
         hops += 1
     return " caused by ".join(parts)
