@@ -37,6 +37,7 @@ def test_health_reports_no_failed_modules():
     assert database["engine_ok"] is True
     assert database["connect_ok"] is True
     assert database["url"]["normalized_scheme"] == "sqlite+aiosqlite"
+    assert database["ssl"]["arg_type"] == "NoneType"
 
 
 def test_database_url_shape_reports_scheme_without_credentials(monkeypatch):

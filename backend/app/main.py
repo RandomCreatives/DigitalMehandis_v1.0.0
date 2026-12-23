@@ -14,6 +14,28 @@ from app.db.session import get_engine
 settings = get_settings()
 
 
+def _ssl_shape() -> dict:
+    """Sanitized introspection of the SSL argument used for DB connections.
+
+    Reports the argument type and, for an SSLContext, its verify mode
+    and loaded CA count — enough to tell "CA bundle missing in bundle"
+    (bool fallback) from "context present but chain rejected". Never
+    includes certificate contents beyond counts.
+    """
+    try:
+        _, connect_args = normalize_database_url(get_settings().DATABASE_URL or "")
+        ssl_arg = connect_args.get("ssl")
+        if ssl_arg is None or isinstance(ssl_arg, bool):
+            return {"arg_type": type(ssl_arg).__name__, "value": ssl_arg}
+        return {
+            "arg_type": "SSLContext",
+            "verify_mode": int(ssl_arg.verify_mode),
+            "ca_certs": len(ssl_arg.get_ca_certs()),
+        }
+    except Exception as exc:  # noqa: BLE001 - diagnostics must never fail /health
+        return {"shape_error": type(exc).__name__}
+
+
 def _database_url_shape() -> dict:
     """Sanitized shape of DATABASE_URL for /health diagnostics.
 
@@ -105,7 +127,7 @@ def create_app() -> FastAPI:
         # 2. A real SELECT 1 connection exercises what engine creation
         #    does not: greenlet bridging, TLS, and the pooler password
         #    login. Errors are reported by sanitized type chain only.
-        database = {"url": _database_url_shape()}
+        database = {"url": _database_url_shape(), "ssl": _ssl_shape()}
         engine = None
         try:
             engine = get_engine()

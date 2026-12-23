@@ -1,5 +1,7 @@
 import importlib
 import pkgutil
+import ssl
+
 from fastapi import FastAPI, APIRouter
 from loguru import logger
 
@@ -88,6 +90,15 @@ def _error_detail(exc: BaseException) -> str:
         missing = getattr(err, "name", None)
         if isinstance(err, ImportError) and missing:
             text += f"(missing:{missing})"
+        if isinstance(err, ssl.SSLCertVerificationError):
+            # Standard OpenSSL strings only (e.g. "unable to get local
+            # issuer certificate", "Hostname mismatch") — safe to expose
+            # and highly diagnostic for TLS failures.
+            message = getattr(err, "verify_message", None) or getattr(
+                err, "strerror", None
+            )
+            if message:
+                text += f" verify={message!r}"
         return text
 
     parts = [label(exc)]
