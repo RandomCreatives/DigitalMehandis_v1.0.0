@@ -1,9 +1,11 @@
+import asyncio
 from urllib.parse import urlparse
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from loguru import logger
+from sqlalchemy import text
 from app.core.config import get_settings
 from app.core.modules.loader import load_modules, _error_detail
 from app.db.database_url import normalize_database_url
@@ -95,21 +97,35 @@ def create_app() -> FastAPI:
 
     @app.get("/health")
     async def health():
-        # Readiness probe: creating the engine loads the DB dialect
-        # (asyncpg) and parses DATABASE_URL without opening a
-        # connection. This is the step that previously failed at import
-        # time in the serverless bundle (NoSuchModuleError), taking
-        # every module down; reporting it here separates "app up" from
-        # "database driver/config OK".
+        # Readiness probe, two stages:
+        # 1. Engine creation loads the DB dialect (asyncpg) and parses
+        #    DATABASE_URL — the step that previously failed at import
+        #    time in the serverless bundle (NoSuchModuleError), taking
+        #    every module down.
+        # 2. A real SELECT 1 connection exercises what engine creation
+        #    does not: greenlet bridging, TLS, and the pooler password
+        #    login. Errors are reported by sanitized type chain only.
+        database = {"url": _database_url_shape()}
+        engine = None
         try:
-            get_engine()
-            database = {"engine_ok": True, "url": _database_url_shape()}
+            engine = get_engine()
+            database["engine_ok"] = True
         except Exception as exc:  # noqa: BLE001 - diagnostic by design
-            database = {
-                "engine_ok": False,
-                "error": _error_detail(exc),
-                "url": _database_url_shape(),
-            }
+            database["engine_ok"] = False
+            database["connect_ok"] = False
+            database["error"] = _error_detail(exc)
+
+        if engine is not None:
+            async def _probe_connection():
+                async with engine.connect() as conn:
+                    await conn.execute(text("SELECT 1"))
+
+            try:
+                await asyncio.wait_for(_probe_connection(), timeout=10)
+                database["connect_ok"] = True
+            except Exception as exc:  # noqa: BLE001 - diagnostic by design
+                database["connect_ok"] = False
+                database["error"] = _error_detail(exc)
         return {
             "status": "ok",
             "service": "Digital Mehandis",
