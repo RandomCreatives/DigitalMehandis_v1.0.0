@@ -38,6 +38,21 @@ else:  # pragma: no cover - vendored file ships with the package
     except Exception:
         _CA_FILE = None
 
+# Supabase's private root CAs: the shared pooler
+# (*.pooler.supabase.com) chains to these roots, which are NOT in public
+# trust stores (verification fails with "self-signed certificate in
+# certificate chain"). Public certificates from supabase/cli
+# (supabase-ca-templates); SHA-256 fingerprints verified against the
+# published values.
+_SUPABASE_CA_FILES = [
+    _path
+    for _path in (
+        Path(__file__).with_name("prod-ca-2021.crt"),
+        Path(__file__).with_name("prod-ca-2025.crt"),
+    )
+    if _path.is_file()
+]
+
 _ASYNCPG_SCHEME = "postgresql+asyncpg"
 _PSYCOPG_ONLY_PARAMS = {"sslmode", "pgbouncer"}
 
@@ -87,16 +102,21 @@ def normalize_database_url(url: str) -> tuple[str, dict]:
         # statements_cached by asyncpg may not exist on the next checkout.
         connect_args["statement_cache_size"] = 0
     if is_supabase or sslmode == "require":
-        # Explicit CA bundle via certifi: minimal serverless Python
-        # runtimes may lack a system trust store at OpenSSL's default
-        # paths, which makes verification fail (SSLCertVerificationError)
-        # even for publicly-signed pooler certificates.
-        if _CA_FILE:
-            connect_args.setdefault(
-                "ssl", ssl.create_default_context(cafile=_CA_FILE)
-            )
-        else:
-            connect_args.setdefault("ssl", True)
+        # Explicit CA bundle: minimal serverless Python runtimes may
+        # lack a system trust store at OpenSSL's default paths, which
+        # makes verification fail even for publicly-signed certificates.
+        # Supabase hosts additionally trust Supabase's private pooler
+        # root CAs (see _SUPABASE_CA_FILES) — without them the pooler
+        # chain fails with "self-signed certificate in certificate chain".
+        context = (
+            ssl.create_default_context(cafile=_CA_FILE)
+            if _CA_FILE
+            else ssl.create_default_context()
+        )
+        if is_supabase:
+            for ca_file in _SUPABASE_CA_FILES:
+                context.load_verify_locations(cafile=str(ca_file))
+        connect_args.setdefault("ssl", context)
 
     normalized = urlunparse(
         (
