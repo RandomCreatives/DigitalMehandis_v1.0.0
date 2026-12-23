@@ -150,3 +150,15 @@ def test_error_detail_includes_ssl_verify_message():
     detail = _error_detail(exc)
     assert detail.startswith("SSLCertVerificationError verify=")
     assert "unable to get local issuer certificate" in detail
+
+
+def test_error_detail_includes_sqlstate_and_server_message():
+    from app.core.modules.loader import _error_detail
+
+    class _FakeDbError(Exception):
+        sqlstate = "XX000"
+        message = "Tenant abc not found"
+
+    detail = _error_detail(_FakeDbError("boom"))
+    assert "sqlstate=XX000" in detail
+    assert "Tenant abc not found" in detail

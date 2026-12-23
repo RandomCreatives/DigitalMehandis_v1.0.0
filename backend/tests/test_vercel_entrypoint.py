@@ -57,6 +57,7 @@ def test_database_url_shape_reports_scheme_without_credentials(monkeypatch):
     assert shape["normalized_scheme"] == "https"
     assert shape["host_class"] == "supabase-direct"
     assert shape["has_credentials"] is False
+    assert shape["user_format"] is None
 
 
 def test_runtime_requirements_exclude_dev_and_heavy_deps():
