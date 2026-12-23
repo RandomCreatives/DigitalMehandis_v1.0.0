@@ -1,4 +1,6 @@
 """Unit tests for provider DATABASE_URL normalisation (Supabase-ready)."""
+import ssl
+
 from app.db.database_url import normalize_database_url
 
 
@@ -27,7 +29,7 @@ def test_supabase_transaction_pooler():
     assert url.startswith("postgresql+asyncpg://")
     assert "sslmode" not in url
     assert args["statement_cache_size"] == 0
-    assert args["ssl"] is True
+    assert isinstance(args["ssl"], ssl.SSLContext)
 
 
 def test_supabase_direct_connection():
@@ -35,7 +37,7 @@ def test_supabase_direct_connection():
         "postgresql://postgres:secret@db.abcdefghij.supabase.co:5432/postgres"
     )
     assert url.startswith("postgresql+asyncpg://")
-    assert args["ssl"] is True
+    assert isinstance(args["ssl"], ssl.SSLContext)
     # Session/direct connections may keep the prepared-statement cache.
     assert "statement_cache_size" not in args
 
