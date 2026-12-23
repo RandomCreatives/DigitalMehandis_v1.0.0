@@ -47,3 +47,25 @@ def test_plain_postgres_port_6543_is_treated_as_pooler():
 
 def test_empty_url_is_safe():
     assert normalize_database_url("") == ("", {})
+
+
+def test_whitespace_and_quotes_from_pasting_are_trimmed():
+    url, _ = normalize_database_url('  "postgresql://user:pass@localhost:5432/db"  ')
+    assert url.startswith("postgresql+asyncpg://")
+
+
+def test_placeholder_brackets_do_not_raise():
+    # e.g. a dashboard connection string pasted with [YOUR-PASSWORD]
+    # still in it: normalize must not raise (engine creation reports it).
+    url, args = normalize_database_url(
+        "postgresql://postgres:[YOUR-DATABASE-PASSWORD]@db.abcdefghij.supabase.co:5432/postgres"
+    )
+    assert isinstance(url, str)
+    assert isinstance(args, dict)
+
+
+def test_settings_trim_database_url_paste_artifacts():
+    from app.core.config import Settings
+
+    settings = Settings(DATABASE_URL='  "sqlite+aiosqlite:///./dev.db"  ', SECRET_KEY="x")
+    assert settings.DATABASE_URL == "sqlite+aiosqlite:///./dev.db"

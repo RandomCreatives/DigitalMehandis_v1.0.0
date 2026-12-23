@@ -23,7 +23,19 @@ def _database_url_shape() -> dict:
     try:
         raw = get_settings().DATABASE_URL or ""
         parsed = urlparse(raw.strip())
-        hostname = parsed.hostname or ""
+        try:
+            hostname = parsed.hostname or ""
+        except ValueError:
+            # Unparseable authority (e.g. placeholder brackets left in a
+            # pasted connection string); still report the scheme.
+            return {
+                "scheme": parsed.scheme or None,
+                "normalized_scheme": None,
+                "host_class": "unparseable",
+                "port": None,
+                "has_credentials": None,
+                "parse_error": "ValueError",
+            }
         if "pooler.supabase.com" in hostname:
             host_class = "supabase-pooler"
         elif hostname.endswith("supabase.co"):

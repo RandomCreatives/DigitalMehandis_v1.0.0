@@ -28,10 +28,23 @@ def normalize_database_url(url: str) -> tuple[str, dict]:
     SQLite and unrecognised schemes are returned unchanged with no
     connect args.
     """
+    # Tolerate copy/paste accidents in env vars (surrounding whitespace
+    # or quotes) — a common cause of production DATABASE_URL failures.
+    if isinstance(url, str):
+        url = url.strip()
+        if len(url) >= 2 and url[0] == url[-1] and url[0] in {"'", '"'}:
+            url = url[1:-1].strip()
+
     if not url or "://" not in url:
         return url, {}
 
-    parsed = urlparse(url)
+    try:
+        parsed = urlparse(url)
+    except ValueError:
+        # Malformed authority (e.g. unencoded brackets in credentials);
+        # return unchanged so the caller surfaces a clear error at
+        # engine creation instead of crashing here during diagnostics.
+        return url, {}
     if parsed.scheme not in {"postgres", "postgresql", _ASYNCPG_SCHEME}:
         return url, {}
 
@@ -40,9 +53,13 @@ def normalize_database_url(url: str) -> tuple[str, dict]:
     for param in _PSYCOPG_ONLY_PARAMS:
         query.pop(param, None)
 
-    hostname = parsed.hostname or ""
+    try:
+        hostname = parsed.hostname or ""
+        port = parsed.port
+    except ValueError:
+        return url, {}
     is_supabase = "supabase" in hostname
-    is_pooler = "pooler.supabase.com" in hostname or parsed.port == 6543
+    is_pooler = "pooler.supabase.com" in hostname or port == 6543
 
     connect_args: dict = {}
     if is_pooler:
