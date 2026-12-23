@@ -30,6 +30,7 @@ def test_supabase_transaction_pooler():
     assert "sslmode" not in url
     assert args["statement_cache_size"] == 0
     assert isinstance(args["ssl"], ssl.SSLContext)
+    assert len(args["ssl"].get_ca_certs()) > 0
 
 
 def test_supabase_direct_connection():

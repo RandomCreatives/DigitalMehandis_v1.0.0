@@ -21,12 +21,22 @@ without a live database.
 import ssl
 from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
-try:
-    import certifi
+from pathlib import Path
 
-    _CA_FILE = certifi.where()
-except Exception:  # pragma: no cover - certifi is a runtime dependency
-    _CA_FILE = None
+# Prefer the vendored Mozilla CA bundle shipped in this package: a
+# first-party data file is always included in serverless bundles,
+# whereas third-party package data files can be pruned by bundler
+# dependency optimization. Fall back to certifi if it is absent.
+_VENDORED_CA = Path(__file__).with_name("cacert.pem")
+if _VENDORED_CA.is_file():
+    _CA_FILE = str(_VENDORED_CA)
+else:  # pragma: no cover - vendored file ships with the package
+    try:
+        import certifi
+
+        _CA_FILE = certifi.where()
+    except Exception:
+        _CA_FILE = None
 
 _ASYNCPG_SCHEME = "postgresql+asyncpg"
 _PSYCOPG_ONLY_PARAMS = {"sslmode", "pgbouncer"}

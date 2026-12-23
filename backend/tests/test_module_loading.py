@@ -139,3 +139,14 @@ def test_error_detail_names_top_level_missing_module():
 
     exc = ModuleNotFoundError("No module named 'greenlet'", name="greenlet")
     assert _error_detail(exc) == "ModuleNotFoundError(missing:greenlet)"
+
+
+def test_error_detail_includes_ssl_verify_message():
+    import ssl
+
+    from app.core.modules.loader import _error_detail
+
+    exc = ssl.SSLCertVerificationError(1, "unable to get local issuer certificate")
+    detail = _error_detail(exc)
+    assert detail.startswith("SSLCertVerificationError verify=")
+    assert "unable to get local issuer certificate" in detail
