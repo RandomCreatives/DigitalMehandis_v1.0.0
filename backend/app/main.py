@@ -58,6 +58,7 @@ def _database_url_shape() -> dict:
                 "host_class": "unparseable",
                 "port": None,
                 "has_credentials": None,
+                "user_format": None,
                 "parse_error": "ValueError",
             }
         if "pooler.supabase.com" in hostname:
@@ -75,12 +76,22 @@ def _database_url_shape() -> dict:
         except ValueError:
             port = "invalid"
         normalized_url, _ = normalize_database_url(raw)
+        username = parsed.username or ""
+        if username.startswith("postgres."):
+            user_format = "pooler"
+        elif username == "postgres":
+            user_format = "plain-postgres"
+        elif username:
+            user_format = "other"
+        else:
+            user_format = None
         return {
             "scheme": parsed.scheme or None,
             "normalized_scheme": urlparse(normalized_url).scheme or None,
             "host_class": host_class,
             "port": port,
             "has_credentials": bool(parsed.username),
+            "user_format": user_format,
         }
     except Exception as exc:  # noqa: BLE001 - diagnostics must never fail /health
         return {"shape_error": type(exc).__name__}

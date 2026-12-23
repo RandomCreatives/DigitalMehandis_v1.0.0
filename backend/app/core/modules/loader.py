@@ -99,6 +99,15 @@ def _error_detail(exc: BaseException) -> str:
             )
             if message:
                 text += f" verify={message!r}"
+        sqlstate = getattr(err, "sqlstate", None)
+        if sqlstate:
+            # Postgres/Supavisor server errors carry a SQLSTATE code and
+            # a server-generated message (never credentials) — safe and
+            # decisive for auth/tenant failures.
+            text += f" sqlstate={sqlstate}"
+            server_message = getattr(err, "message", None)
+            if server_message:
+                text += f" msg={str(server_message)[:80]!r}"
         return text
 
     parts = [label(exc)]
