@@ -162,3 +162,10 @@ def test_error_detail_includes_sqlstate_and_server_message():
     detail = _error_detail(_FakeDbError("boom"))
     assert "sqlstate=XX000" in detail
     assert "Tenant abc not found" in detail
+
+
+def test_error_detail_includes_oserror_errno_and_message():
+    from app.core.modules.loader import _error_detail
+
+    detail = _error_detail(OSError(101, "Network is unreachable"))
+    assert detail == "OSError errno=101 strerror='Network is unreachable'"
