@@ -108,6 +108,15 @@ def _error_detail(exc: BaseException) -> str:
             server_message = getattr(err, "message", None)
             if server_message:
                 text += f" msg={str(server_message)[:80]!r}"
+        if isinstance(err, OSError) and not isinstance(err, ssl.SSLError):
+            # OS-level network failures (e.g. ENETUNREACH reaching an
+            # IPv6-only direct database host from an IPv4-only serverless
+            # runtime) — errno/strerror are safe (never credentials)
+            # and decisive. SSL errors are covered by verify= above.
+            if err.errno is not None:
+                text += f" errno={err.errno}"
+            if err.strerror:
+                text += f" strerror={err.strerror!r}"
         return text
 
     parts = [label(exc)]
