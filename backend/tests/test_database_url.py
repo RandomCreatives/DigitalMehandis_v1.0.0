@@ -72,3 +72,17 @@ def test_settings_trim_database_url_paste_artifacts():
 
     settings = Settings(DATABASE_URL='  "sqlite+aiosqlite:///./dev.db"  ', SECRET_KEY="x")
     assert settings.DATABASE_URL == "sqlite+aiosqlite:///./dev.db"
+
+
+def test_supabase_hosts_also_trust_supabase_pooler_roots():
+    # The shared pooler chains to Supabase's private roots, which are not
+    # in public trust stores; non-Supabase hosts must not get them.
+    _, pooler_args = normalize_database_url(
+        "postgresql://postgres.abcdefghij:secret@aws-0-eu-central-1.pooler.supabase.com:6543/postgres"
+    )
+    _, other_args = normalize_database_url(
+        "postgresql://user:pass@db.example.com:5432/db?sslmode=require"
+    )
+    assert len(pooler_args["ssl"].get_ca_certs()) > len(
+        other_args["ssl"].get_ca_certs()
+    )
