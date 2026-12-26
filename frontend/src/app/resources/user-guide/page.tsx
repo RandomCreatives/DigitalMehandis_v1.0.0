@@ -25,7 +25,9 @@ export default function UserGuidePage() {
             </h1>
             <p className="mt-5 text-lg text-white/65 max-w-2xl leading-relaxed">
               Everything you need to run a project: from account creation to priced BOQ export.
-              Work through the chapters in order the first time — they follow the app&apos;s tabs.
+              Work through the chapters in order the first time — they follow the app&apos;s tabs,
+              which follow one idea: separate discipline drawings federate into a single cost view
+              (<Link href="/philosophy" className="underline decoration-[#eb6905] underline-offset-4 hover:text-white">Federated Data Design</Link>).
             </p>
             <div className="flex flex-wrap gap-2 mt-8">
               {GUIDE_CHAPTERS.map((c) => (
