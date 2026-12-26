@@ -28,6 +28,7 @@ def test_normalize_unit_variants():
     assert normalize_unit("Kg") == "kg"
     assert normalize_unit("QT") == "quintal"
     assert normalize_unit("cum") == "m³"
+    assert normalize_unit("ml") == "m"  # linear metre misread by OCR
 
 
 def test_edition_identity_roundtrip():
