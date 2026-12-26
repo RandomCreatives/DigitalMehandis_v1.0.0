@@ -807,3 +807,92 @@ export const SOLUTIONS: SolutionPage[] = [
 export const solutionBySlug = (slug: string) =>
   SOLUTIONS.find((s) => s.slug === slug);
 
+/* ------------------------------------------------------------------ */
+/* Global navigation menus (shared by every public page header)        */
+/* Items without href render as plain text until their page ships.     */
+/* ------------------------------------------------------------------ */
+
+export const NAV_PRODUCT_GROUPS = [
+  {
+    heading: "Features",
+    items: [
+      { label: "Federated Data Design", href: "/features/federated-data-design" },
+      { label: "BOQ Generation", href: "/features/boq-generation" },
+      { label: "Bar Bending Schedule", href: "/features/bar-bending-schedule" },
+      { label: "PDF Drawing Upload", href: "/features/pdf-drawing-upload" },
+      { label: "Quantity Take-off", href: "/features/quantity-take-off" },
+    ],
+  },
+  {
+    heading: "Editions",
+    items: [
+      { label: "Community Edition", href: "/editions#community" },
+      { label: "Enterprise Edition", badge: "Coming Soon", href: "/editions#enterprise" },
+    ],
+  },
+  {
+    heading: "Standards",
+    items: [
+      { label: "EBCS Compliance", href: "/standards/ebcs-compliance" },
+      { label: "MoUDC Rates", href: "/standards/moudc-rates" },
+      { label: "ASTM A615", href: "/standards/astm-a615" },
+      { label: "Security & Data Privacy", href: "/standards/security-data-privacy" },
+    ],
+  },
+];
+
+export const NAV_SOLUTIONS_GROUPS = [
+  {
+    heading: "Industries",
+    items: [
+      { label: "Building Construction", href: "/solutions/building-construction" },
+      { label: "Infrastructure & Roads", href: "/solutions/infrastructure-roads" },
+      { label: "Public & Government", href: "/solutions/public-government" },
+      { label: "Universities & Research", href: "/solutions/universities-research" },
+      { label: "Engineering Consultancies", href: "/solutions/engineering-consultancies" },
+      { label: "NGOs & Foundations", href: "/solutions/ngos-foundations" },
+    ],
+  },
+  {
+    heading: "Use Cases",
+    items: [
+      { label: "Quantity Surveying", href: "/solutions/quantity-surveying" },
+      { label: "Cost Estimation & Budgeting", href: "/solutions/cost-estimation-budgeting" },
+      { label: "Structural Design Support", href: "/solutions/structural-design-support" },
+      { label: "Project Cost Reporting", href: "/solutions/project-cost-reporting" },
+      { label: "Tender Documentation", href: "/solutions/tender-documentation" },
+      { label: "BOQ Verification", href: "/solutions/boq-verification" },
+    ],
+  },
+];
+
+export const NAV_RESOURCES_GROUPS = [
+  {
+    heading: "Support",
+    items: [
+      { label: "Documentation & Help", href: "/resources/user-guide" },
+      { label: "FAQs", href: "/resources/faqs" },
+      { label: "Glossary", href: "/resources/glossary" },
+      { label: "Training & Consulting", href: "/contact" },
+      { label: "Contact", href: "/contact" },
+    ],
+  },
+  {
+    heading: "Product Resources",
+    items: [
+      { label: "Roadmap" },
+      { label: "Release Notes" },
+      { label: "User Guide", href: "/resources/user-guide" },
+    ],
+  },
+  {
+    heading: "Company",
+    items: [
+      { label: "About Us", href: "/about" },
+      { label: "GitHub Repository", href: "https://github.com/RandomCreatives/DigitalMehandis_v1.0.0" },
+      { label: "Careers", badge: "We are hiring" },
+      { label: "Newsletter" },
+    ],
+  },
+];
+

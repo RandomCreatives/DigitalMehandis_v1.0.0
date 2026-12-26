@@ -34,7 +34,7 @@ export function NavDropdown({ label, groups }: NavDropdownProps) {
   return (
     <div className="relative" onMouseEnter={onEnter} onMouseLeave={onLeave}>
       <button
-        className="flex items-center gap-1 text-sm font-medium py-2 transition-colors"
+        className="flex items-center gap-1.5 text-sm font-medium whitespace-nowrap py-2 transition-colors"
         style={{ color: labelColor }}
         onMouseEnter={(e) => (e.currentTarget.style.color = labelHover)}
         onMouseLeave={(e) => (e.currentTarget.style.color = labelColor)}
