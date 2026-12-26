@@ -52,10 +52,25 @@ Originals live in Google Drive. Record the Drive file ID/link for each.
 
 | ID | Document | Type / year | Drive ID / link | Elements & topics | Access / license notes | Status |
 |---|---|---|---|---|---|---|
-| KB-000 | *(pending — user uploads)* | — | — | — | Drive searched 2026-12-21: no knowledge-base documents uploaded yet (only an unrelated stabilization patch found) | — |
+| KB-000 | *(academic/standards uploads pending)* | — | — | — | Cost Data series registered below (KB-D01). Academic documents still to be uploaded by user | — |
+| KB-D01 | Addis Ababa City Design & Construction Works Bureau — Quarterly **Direct Cost** reports (series) | Government rate reports, quarterly; EC years | Drive folder “Cost Data”: https://drive.google.com/drive/folders/1gGCPcBO8G6kVGdLH657irvfxKelwty0K (19 PDFs uploaded so far, 2013 Q3 → 2018 Q3, more loading) | All work items: demolition, excavation, concrete (by grade/element/mixer), formwork, steel reinforcement (per kg by Ø), masonry/HCB, plastering, finishes. Single direct-cost rate per item (ETB) | Government published rates; originals stay in Drive, parsed data only in DM. Image-only CamScanner scans — OCR + layout parsing + QS spot-check required before import | `REFERENCE` (pilot parse pending; becomes `VERIFIED` rate source after spot-check) |
 
 When adding a source: record Drive ID, bibliographic details, license/access
 basis, elements covered, and the rules extracted from it (below).
+
+### Shared web resources register
+
+Anything the user shares while browsing (articles, tools, marketplaces,
+repos) is registered here for later reference — “besides the actual program
+talk” (program code itself is covered by `docs/CODE_PROVENANCE.md`, not here).
+Registered 2026-12-26 unless noted.
+
+| ID | Resource | Link | What it is | Relevance / planned use | Authority & notes | Status |
+|---|---|---|---|---|---|---|
+| KB-W01 | Civilverse | https://www.civilverse.org/ | Indian civil-engineering blog: Design Criteria & IS Codes, Site Execution & QA/QC, Planning/Scheduling, general articles. Relevant: “Efficient Construction Takeoff”, quantity surveying basics, RCC beam design basics | Student explainers (own words + citation), takeoff workflow wording, common-mistakes review checklist, Phase-2 scheduling background | Low authority for Ethiopian work: Indian IS codes ≠ EBCS; uneven/promotional content. Never a calculation-rule source without EBCS/MoUDC verification | `REFERENCE` |
+| KB-W02 | ConKey — Cost Breakdown Excel Sheet for Building Item (Ye-Buna marketplace) | https://ye-buna.com/ConKey?ref=product_detail&product=6a565def8a058_ConKey | Commercial Excel template (3,999 ETB, 42 sold): Ethiopian building work items with material/labour/machinery cost breakdown and editable formulas. Same seller: Road Items Cost Breakdown (ERA/AACRA, machinery productivity m³/hr), Tender Preparation Suite PPA 2025 | Reference for Ethiopian cost-breakdown structure (material+labour+machinery per item) and work-item wording for DM Cost Data/Gov. Rates design; road productivity data may inform Phase-2 scheduling | Commercial product — study structure only, never copy data/formulas/formatting. Inside not yet reviewed; purchase for private reference is user's decision | `REFERENCE` |
+| KB-W03 | 2merkato Construction — market prices | https://con.2merkato.com/materials/concrete-work (portal: https://con.2merkato.com/) | Ethiopian construction **input** price watcher (materials + labour wages, ~7 years): category tables Item \| Price (Br/unit) \| Change Br \| Change % \| Last Checked; item pages add price history with source location in Addis Ababa | Input-price benchmark for rate breakdowns; labour/productivity reference for Phase 2; representation model (rate + date + source + change/history) to mirror in DM Cost Data UI | Market reference, not a standard: brand/unit inconsistencies and stale entries exist — normalise units and check dates. Commercial portal — reference/benchmark use only, no wholesale copying | `REFERENCE` |
+| KB-W04 | Rust Anything (erkamyaman) | https://github.com/erkamyaman/rust-anything | Open-source (MIT) CLI: records program behaviour, replays inputs against Rust ports, gates differences; `analyze` ranks port candidates, `worth-it` estimates speedup ceiling + porting cost | Decision tool if a Rust hot-path port (e.g. DXF extraction) is ever considered: measure first, port piece by piece | Tooling only; no adoption decided. Current verdict remains: Python backend + containerisation first, Rust only if profiling justifies | `REFERENCE` |
 
 ## Rule index
 

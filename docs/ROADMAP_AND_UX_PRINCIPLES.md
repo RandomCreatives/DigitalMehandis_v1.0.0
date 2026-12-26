@@ -15,6 +15,18 @@ one BOQ/pricing/export pipeline):
 | 3 | **Sanitary** | Next, after Electrical. Same pattern again (fixtures/pipework takeoff). |
 | Final | **One comprehensive Digital Mehandis project** | Architectural · Structural · Electrical · Sanitary in one project shell, sharing drawings upload, quantity review, BOQ, rates/pricing, and exports. |
 
+**Phase 2 (note for later, recorded 2026-12-26): generate a working schedule
+out of the BOQ.** After Phase 1 delivers drawings → elements → quantities →
+priced BOQ, Phase 2 takes the generated BOQ and produces the construction
+working schedule: work items sequenced with durations, crew/resource needs,
+and a timeline (bar chart/programme), so the project has both the cost view
+(BOQ) and the time view (schedule) from the same reviewed quantities.
+Prerequisites: the BOQ quantity chain must be unified and trustworthy first
+(one reviewed suggestion pool — see `docs/KNOWLEDGE_BASE.md` R-07 context);
+duration/productivity norms come from knowledge-base sources (bureau direct
+costs for rates; labour/machinery productivity references registered as
+KB-W02/KB-W03). No Phase 2 code until Phase 1 BOQ output is QS-validated.
+
 **Integration rule:** specialist logic lives *inside* each discipline;
 governance stays *shared* — authentication/project ownership, drawing
 categories, PENDING→reviewed suggestions, audit logs, BOQ/pricing, and
