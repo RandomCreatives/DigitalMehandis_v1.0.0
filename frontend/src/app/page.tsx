@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import { ArrowRight, BarChart3, Layers, FileText, Database, Shield, Zap, Sun, Moon, Send, CheckCircle } from "lucide-react";
-import { NavDropdown } from "@/components/NavDropdown";
+import { SiteHeader } from "@/components/SiteHeader";
 import { useTheme } from "@/components/ThemeProvider";
 
 const FEATURES = [
@@ -21,65 +21,8 @@ const STATS = [
   { value: "MoUDC",label: "Standard Format" },
 ];
 
-const PRODUCT_GROUPS = [
-  { heading: "Features", items: [
-    { label: "Federated Data Design", href: "/features/federated-data-design" },
-    { label: "BOQ Generation", href: "/features/boq-generation" },
-    { label: "Bar Bending Schedule", href: "/features/bar-bending-schedule" },
-    { label: "PDF Drawing Upload", href: "/features/pdf-drawing-upload" },
-    { label: "Quantity Take-off", href: "/features/quantity-take-off" },
-  ] },
-  { heading: "Editions", items: [
-    { label: "Community Edition", href: "/editions#community" },
-    { label: "Enterprise Edition", badge: "Coming Soon", href: "/editions#enterprise" },
-  ] },
-  { heading: "Standards", items: [
-    { label: "EBCS Compliance", href: "/standards/ebcs-compliance" },
-    { label: "MoUDC Rates", href: "/standards/moudc-rates" },
-    { label: "ASTM A615", href: "/standards/astm-a615" },
-    { label: "Security & Data Privacy", href: "/standards/security-data-privacy" },
-  ] },
-];
 
-const SOLUTIONS_GROUPS = [
-  { heading: "Industries", items: [
-    { label: "Building Construction", href: "/solutions/building-construction" },
-    { label: "Infrastructure & Roads", href: "/solutions/infrastructure-roads" },
-    { label: "Public & Government", href: "/solutions/public-government" },
-    { label: "Universities & Research", href: "/solutions/universities-research" },
-    { label: "Engineering Consultancies", href: "/solutions/engineering-consultancies" },
-    { label: "NGOs & Foundations", href: "/solutions/ngos-foundations" },
-  ] },
-  { heading: "Use Cases", items: [
-    { label: "Quantity Surveying", href: "/solutions/quantity-surveying" },
-    { label: "Cost Estimation & Budgeting", href: "/solutions/cost-estimation-budgeting" },
-    { label: "Structural Design Support", href: "/solutions/structural-design-support" },
-    { label: "Project Cost Reporting", href: "/solutions/project-cost-reporting" },
-    { label: "Tender Documentation", href: "/solutions/tender-documentation" },
-    { label: "BOQ Verification", href: "/solutions/boq-verification" },
-  ] },
-];
 
-const RESOURCES_GROUPS = [
-  { heading: "Support", items: [
-    { label: "Documentation & Help", href: "/resources/user-guide" },
-    { label: "FAQs", href: "/resources/faqs" },
-    { label: "Glossary", href: "/resources/glossary" },
-    { label: "Training & Consulting", href: "/contact" },
-    { label: "Contact", href: "/contact" },
-  ] },
-  { heading: "Product Resources", items: [
-    { label: "Roadmap" },
-    { label: "Release Notes" },
-    { label: "User Guide", href: "/resources/user-guide" },
-  ] },
-  { heading: "Company", items: [
-    { label: "About Us", href: "/about" },
-    { label: "GitHub Repository", href: "https://github.com/RandomCreatives/DigitalMehandis_v1.0.0" },
-    { label: "Careers", badge: "We are hiring" },
-    { label: "Newsletter" },
-  ] },
-];
 
 export default function LandingPage() {
   const { theme, toggle } = useTheme();
@@ -127,39 +70,7 @@ export default function LandingPage() {
     <div className="min-h-screen flex flex-col font-sans" style={{ background: pageBg }}>
 
       {/* ── Header ── */}
-      <header className="sticky top-0 z-50 border-b" style={{ background: hdrBg, backdropFilter: "blur(16px)", WebkitBackdropFilter: "blur(16px)", borderColor: glassBdr }}>
-        <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: "rgba(235,105,5,0.9)", boxShadow: "0 0 16px rgba(235,105,5,0.4)" }}>
-              <Layers size={16} className="text-white" />
-            </div>
-            <div>
-              <span className="font-bold text-sm" style={{ color: textPri }}>Digital Mehandis</span>
-              <span className="hidden sm:inline text-xs ml-2" style={{ color: textFaint }}>Federated Data Design</span>
-            </div>
-          </div>
-
-          <nav className="hidden md:flex items-center gap-8">
-            <NavDropdown label="Product"   groups={PRODUCT_GROUPS} />
-            <NavDropdown label="Solutions" groups={SOLUTIONS_GROUPS} />
-            <NavDropdown label="Resources" groups={RESOURCES_GROUPS} />
-            <Link href="/contact" className="text-sm font-medium transition-colors" style={{ color: textMuted }} onMouseEnter={(e) => (e.currentTarget.style.color = textPri)} onMouseLeave={(e) => (e.currentTarget.style.color = textMuted)}>Contact Us</Link>
-          </nav>
-
-          <div className="flex items-center gap-3">
-            {/* Theme toggle */}
-            <button onClick={toggle} aria-label="Toggle theme"
-              className="w-9 h-9 rounded-lg flex items-center justify-center transition-all border"
-              style={{ background: glassBg, borderColor: glassBdr, color: textMuted }}>
-              {dark ? <Sun size={15} /> : <Moon size={15} />}
-            </button>
-            <Link href="/auth/login" className="text-sm font-semibold px-3 py-2 transition-colors" style={{ color: textMuted }}>Sign In</Link>
-            <Link href="/auth/register" className="text-sm font-semibold text-white px-4 py-2 rounded-lg flex items-center gap-1.5 transition-all" style={{ background: "#eb6905", boxShadow: "0 0 20px rgba(235,105,5,0.3)" }}>
-              Get Started <ArrowRight size={14} />
-            </Link>
-          </div>
-        </div>
-      </header>
+      <SiteHeader />
 
       {/* ── Hero ── */}
       <section className="flex-1 flex items-center py-24 md:py-32 relative overflow-hidden">
