@@ -18,6 +18,7 @@ const COLUMNS: { heading: string; links: { label: string; href: string; external
       { label: "User Guide", href: "/resources/user-guide" },
       { label: "Glossary", href: "/resources/glossary" },
       { label: "FAQs", href: "/resources/faqs" },
+      { label: "Our Philosophy", href: "/philosophy" },
       { label: "About Us", href: "/about" },
       { label: "Contact", href: "/contact" },
     ],

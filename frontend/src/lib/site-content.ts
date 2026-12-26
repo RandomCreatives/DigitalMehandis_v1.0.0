@@ -304,6 +304,13 @@ export const GLOSSARY: { term: string; definition: string }[] = [
   { term: "Substructure / Superstructure", definition: "The two main work sections: below-ground work (foundations) and above-ground work (frame, walls, finishes)." },
   { term: "Waste Factor", definition: "A percentage allowance added to a quantity or cost to account for material waste during construction." },
   { term: "WBS", definition: "Work Breakdown Structure — here, the split of cost between substructure and superstructure sections." },
+  { term: "5D BIM", definition: "BIM extended with cost: quantities from the federated model carry rates, so cost becomes a live view of the model (3D + schedule + cost)." },
+  { term: "Common Data Environment (CDE)", definition: "A managed shared data environment for a project (ISO 19650) where information is stored, versioned and approved — the industry term closest to Digital Mehandis' federated project model." },
+  { term: "Coordination View", definition: "The unified view formed by federating discipline sources. In Digital Mehandis: the priced BOQ and BBS views, where every source meets." },
+  { term: "Federated Data Design", definition: "Digital Mehandis' guiding philosophy: separate discipline drawings each carry data; the platform federates them — aligns, extracts and verifies — into one coordination and cost view, instead of replacing existing authoring tools." },
+  { term: "Federated Model", definition: "In BIM, the combined view formed by overlaying separate discipline models (architectural, structural, MEP) without merging them into one file. Each model stays authoritative for its discipline." },
+  { term: "IFC (Industry Foundation Classes)", definition: "The open BIM standard (ISO 16739) for exchanging building models between software — the path to BIM-native federation as IFC adoption grows." },
+  { term: "Provenance", definition: "The recorded origin of a quantity: which drawing, sheet, detection or take-off line it came from — and who approved it." },
 ];
 
 /* ------------------------------------------------------------------ */
@@ -889,6 +896,7 @@ export const NAV_RESOURCES_GROUPS = [
     heading: "Company",
     items: [
       { label: "About Us", href: "/about" },
+      { label: "Our Philosophy", href: "/philosophy" },
       { label: "GitHub Repository", href: "https://github.com/RandomCreatives/DigitalMehandis_v1.0.0" },
       { label: "Careers", badge: "We are hiring" },
       { label: "Newsletter" },

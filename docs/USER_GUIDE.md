@@ -12,6 +12,23 @@ Drawings → Calibration → Take-off → Bar Schedule → Building 3D
 The arrows at the bottom of each project page (Previous / Next and the row of dots)
 follow this order, so you can simply work left-to-right through the tabs.
 
+### The idea behind Digital Mehandis — Federated Data Design
+
+In BIM, a *federated model* overlays separate discipline models (architectural,
+structural, MEP) into one coordination view — each model stays authoritative for
+its discipline; none is overwritten. Digital Mehandis applies the same idea to
+cost: **separate discipline drawings each carry data, and the platform federates
+them — aligning scales, extracting candidate quantities, and verifying them
+through human approval — into one coordination and cost view.** The BOQ is
+therefore a *view* of federated project data, not a document typed separately:
+cost data isn't entered, it's federated into existence. Seven principles guide
+the product: drawings are authoritative and we federate; cost is a view;
+no silent quantities (provenance + confidence + approval); discipline-first data
+with explicit precedence; open standards (EBCS, MoUDC, BS 8666, ASTM A615) as
+the glue; every birr traceable to a source; and BIM-aligned today (2D federation),
+BIM-native as model-based workflows spread. Read the full philosophy at
+`/philosophy` in the app.
+
 ---
 
 ## 1. Getting started

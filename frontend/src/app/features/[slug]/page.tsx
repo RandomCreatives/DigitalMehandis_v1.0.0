@@ -92,6 +92,20 @@ export default async function FeaturePage({
             <p className="mt-5 inline-flex items-center gap-2 text-sm font-medium text-slate-500 bg-white border border-slate-200 rounded-full px-4 py-2">
               <MonitorSmartphone size={15} style={{ color: "#eb6905" }} /> In the app: {f.appTab}
             </p>
+            {f.slug === "federated-data-design" && (
+              <Link
+                href="/philosophy"
+                className="group mt-6 flex items-center gap-4 rounded-2xl border border-orange-200 bg-orange-50 px-6 py-4 hover:shadow-md transition-shadow"
+              >
+                <span className="flex-1">
+                  <span className="block font-bold text-[15px]">The philosophy behind this feature</span>
+                  <span className="block text-sm text-slate-600 mt-0.5">
+                    How separate discipline drawings federate into one coordination and cost view — the BIM-inspired idea behind Digital Mehandis.
+                  </span>
+                </span>
+                <ArrowRight size={18} className="shrink-0 text-[#eb6905] transition-transform group-hover:translate-x-1" />
+              </Link>
+            )}
           </section>
 
           {/* App preview mock */}

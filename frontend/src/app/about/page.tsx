@@ -64,6 +64,20 @@ export default function AboutPage() {
             </p>
           </section>
 
+          <section className="rounded-2xl border border-slate-200 bg-white p-7 shadow-sm">
+            <p className="text-xs font-bold uppercase tracking-widest text-[#eb6905] mb-3">Our Philosophy · Federated Data Design</p>
+            <h2 className="text-2xl font-bold mb-3">Drawings stay separate. Cost comes together.</h2>
+            <p className="text-slate-600 leading-relaxed text-[16px] mb-4 max-w-3xl">
+              In BIM, a federated model overlays separate discipline models into one coordination view —
+              each stays authoritative, none is overwritten. Digital Mehandis extends that idea into cost:
+              separate discipline drawings each carry data, and the platform federates them into one
+              trusted coordination and pricing view, with human approval and a full audit trail.
+            </p>
+            <Link href="/philosophy" className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#eb6905] hover:gap-2.5 transition-all">
+              Read the Federated Data Design philosophy <ArrowRight size={15} />
+            </Link>
+          </section>
+
           <section>
             <div className="grid gap-5 md:grid-cols-3">
               {VALUES.map((v) => (
