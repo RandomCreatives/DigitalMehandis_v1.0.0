@@ -5,11 +5,12 @@ from sqlalchemy import select
 from app.db.session import get_db
 from app.db.models import BBSBar, Project, User, SuggestedQuantity
 from app.schemas.bbs import (
-    BBSBarCreate, BBSBarUpdate, BBSBarOut, CuttingListItem,
+    BBSBarCreate, BBSBarUpdate, BBSBarOut, CuttingListItem, BBSScheduleOut,
     BeamDetailingRequest, BeamDetailingOut, BeamDetailingSaveOut,
 )
 from app.dependencies import get_current_user
 from app.utils.bbs_calculator import BBSCalculator
+from app.utils.bbs_schedule import build_bbs_schedule
 from app.utils.beam_detailing import detail_beam
 
 router = APIRouter(prefix="/projects/{project_id}/bbs", tags=["bbs"])
@@ -139,6 +140,17 @@ async def cutting_list(project_id: UUID, user: User = Depends(get_current_user),
         groups[key]["total_weight_kg"] = round(groups[key]["total_weight_kg"] + enriched["total_weight_kg"], 3)
 
     return list(groups.values())
+
+
+@router.get("/schedule", response_model=BBSScheduleOut)
+async def bbs_schedule(project_id: UUID, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Ethiopian-format Bar Bending Schedule: rows grouped by section with
+    subtotals, summary by diameter, and grand total (presentation of the
+    same enriched BBS bars — no separate calculation)."""
+    await _check_project(project_id, user, db)
+    result = await db.execute(select(BBSBar).where(BBSBar.project_id == project_id))
+    bars = result.scalars().all()
+    return build_bbs_schedule([_enrich(b) for b in bars])
 
 
 @router.post("/beam-detailing/preview", response_model=BeamDetailingOut)

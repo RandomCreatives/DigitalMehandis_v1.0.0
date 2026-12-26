@@ -74,10 +74,32 @@ def export_boq_excel(boq: dict, project_name: str) -> bytes:
     return buf.getvalue()
 
 
-def export_bbs_excel(bars: list[dict], cutting_list: list[dict], project_name: str) -> bytes:
+SECTION_FILL = PatternFill("solid", fgColor="D9E1F2")
+BOLD_FONT = Font(bold=True)
+
+
+def _bbs_row(bar: dict) -> list:
+    # Ethiopian-format column order: mark, member, dia, shape, qty,
+    # clear length, cutting length, lap, weights, notes.
+    return [
+        bar.get("bar_mark", ""),
+        bar.get("member_name", ""),
+        bar.get("bar_diameter_mm"),
+        bar.get("bar_shape"),
+        bar.get("quantity"),
+        bar.get("clear_length_m"),
+        bar.get("cutting_length_m"),
+        bar.get("lap_length_mm"),
+        bar.get("weight_per_unit_kg"),
+        bar.get("total_weight_kg"),
+        bar.get("notes", ""),
+    ]
+
+
+def export_bbs_excel(bars: list[dict], cutting_list: list[dict], project_name: str, schedule: dict | None = None) -> bytes:
     wb = Workbook()
 
-    # BBS sheet
+    # BBS sheet — Ethiopian format: section groups with subtotals + grand total
     ws_bbs = wb.active
     ws_bbs.title = "BBS"
     ws_bbs.append([f"BAR BENDING SCHEDULE — {project_name}"])
@@ -85,7 +107,7 @@ def export_bbs_excel(bars: list[dict], cutting_list: list[dict], project_name: s
     ws_bbs.append([])
 
     bbs_headers = ["Bar Mark", "Member", "Dia (mm)", "Shape", "Qty",
-                   "Clear Length (m)", "Cutting Length (m)", "Wt/Unit (kg)", "Total Wt (kg)", "Lap (mm)", "Notes"]
+                   "Clear Length (m)", "Cutting Length (m)", "Lap (mm)", "Wt/Unit (kg)", "Total Wt (kg)", "Notes"]
     ws_bbs.append(bbs_headers)
     hr = ws_bbs.max_row
     for ci in range(1, len(bbs_headers) + 1):
@@ -93,24 +115,34 @@ def export_bbs_excel(bars: list[dict], cutting_list: list[dict], project_name: s
         c.fill = HEADER_FILL
         c.font = HEADER_FONT
 
-    for bar in bars:
-        ws_bbs.append([
-            bar.get("bar_mark", ""),
-            bar.get("member_name", ""),
-            bar.get("bar_diameter_mm"),
-            bar.get("bar_shape"),
-            bar.get("quantity"),
-            bar.get("clear_length_m"),
-            bar.get("cutting_length_m"),
-            bar.get("weight_per_unit_kg"),
-            bar.get("total_weight_kg"),
-            bar.get("lap_length_mm"),
-            bar.get("notes", ""),
-        ])
+    if schedule:
+        for section_group in schedule["sections"]:
+            ws_bbs.append([section_group["section"]])
+            title_row = ws_bbs.max_row
+            for ci in range(1, len(bbs_headers) + 1):
+                ws_bbs.cell(row=title_row, column=ci).fill = SECTION_FILL
+                ws_bbs.cell(row=title_row, column=ci).font = BOLD_FONT
+            for bar in section_group["rows"]:
+                ws_bbs.append(_bbs_row(bar))
+            ws_bbs.append(["", f"Subtotal — {section_group['section']}", "", "", section_group["total_qty"],
+                           "", "", "", "", section_group["subtotal_kg"], ""])
+            subtotal_row = ws_bbs.max_row
+            for ci in range(1, len(bbs_headers) + 1):
+                ws_bbs.cell(row=subtotal_row, column=ci).font = BOLD_FONT
+        ws_bbs.append(["", "GRAND TOTAL", "", "", schedule["total_qty"],
+                       "", "", "", "", schedule["grand_total_kg"], ""])
+        grand_row = ws_bbs.max_row
+        for ci in range(1, len(bbs_headers) + 1):
+            c = ws_bbs.cell(row=grand_row, column=ci)
+            c.font = Font(bold=True, size=12)
+            c.fill = ALT_FILL
+    else:
+        for bar in bars:
+            ws_bbs.append(_bbs_row(bar))
 
     _auto_width(ws_bbs)
 
-    # Cutting list sheet
+    # Cutting list sheet (supplier sheet, sorted by diameter then length)
     ws_cl = wb.create_sheet("Cutting List")
     ws_cl.append([f"CUTTING LIST — {project_name}"])
     ws_cl["A1"].font = Font(bold=True, size=14)
@@ -122,10 +154,30 @@ def export_bbs_excel(bars: list[dict], cutting_list: list[dict], project_name: s
         c.fill = HEADER_FILL
         c.font = HEADER_FONT
 
-    for item in cutting_list:
+    for item in sorted(cutting_list, key=lambda i: (i["diameter_mm"], i["cutting_length_m"])):
         ws_cl.append([item["diameter_mm"], item["cutting_length_m"], item["total_qty"], item["total_weight_kg"]])
 
     _auto_width(ws_cl)
+
+    # Summary by diameter sheet (supplier order / BOQ cross-check)
+    if schedule:
+        ws_sum = wb.create_sheet("Summary by Diameter")
+        ws_sum.append([f"SUMMARY BY DIAMETER — {project_name}"])
+        ws_sum["A1"].font = Font(bold=True, size=14)
+        ws_sum.append([])
+        sum_headers = ["Dia (mm)", "Total Qty", "Total Weight (kg)"]
+        ws_sum.append(sum_headers)
+        for ci in range(1, len(sum_headers) + 1):
+            c = ws_sum.cell(row=ws_sum.max_row, column=ci)
+            c.fill = HEADER_FILL
+            c.font = HEADER_FONT
+        for entry in schedule["by_diameter"]:
+            ws_sum.append([entry["diameter_mm"], entry["total_qty"], entry["total_weight_kg"]])
+        ws_sum.append(["TOTAL", schedule["total_qty"], schedule["grand_total_kg"]])
+        total_row = ws_sum.max_row
+        for ci in range(1, len(sum_headers) + 1):
+            ws_sum.cell(row=total_row, column=ci).font = BOLD_FONT
+        _auto_width(ws_sum)
 
     buf = io.BytesIO()
     wb.save(buf)

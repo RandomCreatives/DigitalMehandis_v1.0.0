@@ -9,6 +9,7 @@ from app.schemas.boq import BOQResult, BOQOutputOut
 from app.dependencies import get_current_user
 from app.utils.boq_generator import BOQGenerator
 from app.utils.exporters import export_boq_excel, export_boq_pdf, export_bbs_excel
+from app.utils.bbs_schedule import build_bbs_schedule
 from app.modules.bbs import _enrich
 
 router = APIRouter(prefix="/projects/{project_id}", tags=["boq"])
@@ -107,7 +108,8 @@ async def export_bbs_to_excel(
         groups[key]["total_qty"] += bar["quantity"]
         groups[key]["total_weight_kg"] = round(groups[key]["total_weight_kg"] + bar["total_weight_kg"], 3)
 
-    xlsx_bytes = export_bbs_excel(bars, list(groups.values()), project.name)
+    schedule = build_bbs_schedule(bars)
+    xlsx_bytes = export_bbs_excel(bars, list(groups.values()), project.name, schedule=schedule)
     return Response(
         content=xlsx_bytes,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

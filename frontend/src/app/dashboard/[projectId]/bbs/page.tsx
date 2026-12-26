@@ -101,6 +101,20 @@ export default function BBSPage() {
   }, {});
   const totalAllWeight = Object.values(weightByDia).reduce((a, b) => a + b, 0);
 
+  // Summary by diameter (supplier order / BOQ cross-check), ascending Ø
+  const diameterSummary = (() => {
+    const byDia = new Map<number, { qty: number; wt: number }>();
+    for (const item of cuttingList) {
+      const cur = byDia.get(item.diameter_mm) ?? { qty: 0, wt: 0 };
+      cur.qty += item.total_qty;
+      cur.wt += item.total_weight_kg;
+      byDia.set(item.diameter_mm, cur);
+    }
+    return [...byDia.entries()]
+      .sort(([a], [b]) => a - b)
+      .map(([dia, v]) => ({ diameter_mm: dia, total_qty: v.qty, total_weight_kg: v.wt }));
+  })();
+
   return (
     <div className="flex flex-col h-full">
       <div className="flex-1 p-6 space-y-5 max-w-7xl mx-auto w-full overflow-auto">
@@ -237,14 +251,14 @@ export default function BBSPage() {
                   <tr>
                     <th>Mark</th>
                     <th>Member</th>
-                    <th>Shape</th>
                     <th className="num">Ø mm</th>
+                    <th>Shape</th>
                     <th className="num">Qty</th>
                     <th className="num">Clear (m)</th>
                     <th className="num">Cut (m)</th>
+                    <th className="num">Lap mm</th>
                     <th className="num">Wt/unit</th>
                     <th className="num">Total Wt</th>
-                    <th className="num">Lap mm</th>
                     <th></th>
                   </tr>
                 </thead>
@@ -255,14 +269,14 @@ export default function BBSPage() {
                     <tr key={bar.id}>
                       <td className="font-semibold text-accent">{bar.bar_mark}</td>
                       <td className="font-medium text-on-surface">{bar.member_name}</td>
-                      <td className="text-on-surface-variant">{SHAPE_ICON[bar.bar_shape]} {bar.bar_shape.replace("_", " ")}</td>
                       <td className="num">Ø{bar.bar_diameter_mm}</td>
+                      <td className="text-on-surface-variant">{SHAPE_ICON[bar.bar_shape]} {bar.bar_shape.replace("_", " ")}</td>
                       <td className="num">{bar.quantity}</td>
                       <td className="num">{Number(bar.clear_length_m).toFixed(3)}</td>
                       <td className="num font-semibold">{bar.cutting_length_m?.toFixed(3)}</td>
+                      <td className="num">{bar.lap_length_mm}</td>
                       <td className="num">{bar.weight_per_unit_kg?.toFixed(3)}</td>
                       <td className="num font-bold text-on-surface">{bar.total_weight_kg?.toFixed(3)}</td>
-                      <td className="num">{bar.lap_length_mm}</td>
                       <td>
                         <button onClick={() => deleteBar(bar.id)} className="btn-ghost p-1 text-error" aria-label="Delete">
                           <Trash2 size={13} />
@@ -274,9 +288,9 @@ export default function BBSPage() {
                 {filtered.length > 0 && (
                   <tfoot>
                     <tr>
-                      <td colSpan={8} className="text-right font-bold text-on-surface uppercase text-xs">Total Weight</td>
+                      <td colSpan={9} className="text-right font-bold text-on-surface uppercase text-xs">Total Weight</td>
                       <td className="num text-accent font-bold">{totalWeight.toFixed(2)} kg</td>
-                      <td colSpan={2} />
+                      <td />
                     </tr>
                   </tfoot>
                 )}
@@ -291,6 +305,7 @@ export default function BBSPage() {
             </button>
 
             {showCutting && cuttingList.length > 0 && (
+              <>
               <div className="panel overflow-x-auto">
                 <div className="px-4 py-3 border-b border-outline-variant">
                   <h3 className="font-semibold text-on-surface">Cutting List (for supplier)</h3>
@@ -305,7 +320,9 @@ export default function BBSPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {cuttingList.map((item, i) => (
+                    {[...cuttingList]
+                      .sort((a, b) => a.diameter_mm - b.diameter_mm || a.cutting_length_m - b.cutting_length_m)
+                      .map((item, i) => (
                       <tr key={i}>
                         <td className="font-semibold text-on-surface">Ø{item.diameter_mm}mm</td>
                         <td className="num">{item.cutting_length_m.toFixed(3)}</td>
@@ -316,6 +333,42 @@ export default function BBSPage() {
                   </tbody>
                 </table>
               </div>
+
+              <div className="panel overflow-x-auto">
+                <div className="px-4 py-3 border-b border-outline-variant">
+                  <h3 className="font-semibold text-on-surface">Summary by Diameter</h3>
+                  <p className="text-xs text-on-surface-variant">Supplier order total — cross-check with BOQ reinforcement items.</p>
+                </div>
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Diameter</th>
+                      <th className="num">Total Qty</th>
+                      <th className="num">Total Weight (kg)</th>
+                      <th className="num">Share</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {diameterSummary.map((item) => (
+                      <tr key={item.diameter_mm}>
+                        <td className="font-semibold text-on-surface">Ø{item.diameter_mm}mm</td>
+                        <td className="num">{item.total_qty}</td>
+                        <td className="num font-bold">{item.total_weight_kg.toFixed(3)}</td>
+                        <td className="num">{totalAllWeight > 0 ? `${Math.round((item.total_weight_kg / totalAllWeight) * 100)}%` : "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <td className="font-bold text-on-surface uppercase text-xs">Grand Total</td>
+                      <td className="num font-bold">{diameterSummary.reduce((s, i) => s + i.total_qty, 0)}</td>
+                      <td className="num text-accent font-bold">{totalAllWeight.toFixed(2)} kg</td>
+                      <td className="num font-bold">100%</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+              </>
             )}
           </div>
 
