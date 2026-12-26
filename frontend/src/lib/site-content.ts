@@ -4,6 +4,18 @@ import {
   BarChart3,
   ClipboardList,
   Database,
+  BookOpen,
+  Landmark,
+  Ruler,
+  Lock,
+  Building2,
+  Route,
+  GraduationCap,
+  PencilRuler,
+  HeartHandshake,
+  Calculator,
+  Box,
+  ShieldCheck,
   type LucideIcon,
 } from "lucide-react";
 
@@ -431,3 +443,367 @@ export const GUIDE_CHAPTERS: GuideChapter[] = [
     tip: "In the hosted cloud version Excel is the supported export; PDF generation is not currently available there.",
   },
 ];
+
+/* ------------------------------------------------------------------ */
+/* Standards pages (Product ▸ Standards)                               */
+/* ------------------------------------------------------------------ */
+
+export interface StandardPage {
+  slug: string;
+  menuLabel: string;
+  title: string;
+  icon: LucideIcon;
+  tagline: string;
+  overview: string;
+  points: { title: string; desc: string }[];
+  relatedFeatures: string[];
+}
+
+export const STANDARDS: StandardPage[] = [
+  {
+    slug: "ebcs-compliance",
+    menuLabel: "EBCS Compliance",
+    title: "EBCS Compliance",
+    icon: BookOpen,
+    tagline:
+      "Ethiopian Building Code Standard defaults built into detailing, laps and project setup — not bolted on afterwards.",
+    overview:
+      "New projects default to the Ethiopian Building Code Standard (EBCS) as their code of practice. Reinforcement detailing follows EBCS conventions — tension lap allowances of 50× bar diameter, standard cover values and hook allowances — and the Beam Detailing calculator dimensions beams and links the way Ethiopian structural drawings expect. The result is schedules and quantities that read naturally to local consultants, contractors and approvers.",
+    points: [
+      {
+        title: "EBCS lap & detailing rules",
+        desc: "Bar Schedule lap lengths use 50d for EBCS 3 tension bars (40d for BS 8666), with shape-based cutting-length formulas for straight, L, hook, U and spiral bars.",
+      },
+      {
+        title: "Code of practice per project",
+        desc: "Each project records its code of practice (default EBCS) at creation, so exports and calculations stay anchored to the governing standard.",
+      },
+      {
+        title: "Beam detailing to local practice",
+        desc: "Span, section, cover, bottom/top bars and link spacing produce preliminary steel weights using familiar detailing conventions — ready for engineer review.",
+      },
+      {
+        title: "Traceable calculations",
+        desc: "Every bar, sync and approval is written to the Audit log, so a reviewer can retrace how a quantity was produced.",
+      },
+    ],
+    relatedFeatures: ["bar-bending-schedule", "boq-generation", "quantity-take-off"],
+  },
+  {
+    slug: "moudc-rates",
+    menuLabel: "MoUDC Rates",
+    title: "MoUDC Rates",
+    icon: Landmark,
+    tagline:
+      "The Ethiopian government schedule of rates (MoWUD / MoUDC), priced in Birr and applied automatically to your BOQ.",
+    overview:
+      "Estimates in Ethiopia are built on the Ministry of Works & Urban Development (MoWUD) schedule of rates — known by its MoUDC format. Digital Mehandis ships with a browsable government rate library (by year, quarter and section: excavation, C-20/C-25/C-30 concrete, all rebar diameters, hollow-block walls, formwork, finishes, roofing and more). Select a source in Pricing Settings, add your contractor grade and markups, and generated BOQs price every item in ETB against that official basis.",
+    points: [
+      {
+        title: "Official rate library",
+        desc: "Browse direct costs by year, quarter and work section before you ever generate a bill — no more hunting through scanned rate PDFs.",
+      },
+      {
+        title: "From direct cost to final rate",
+        desc: "Contractor grade defaults and markup percentages convert direct costs into final BOQ rates, with a live example preview in Pricing Settings.",
+      },
+      {
+        title: "Rate matching with confidence",
+        desc: "Auto-match take-off elements to library rates and review each match's confidence before accepting.",
+      },
+      {
+        title: "MoUDC-format BOQ export",
+        desc: "Generated bills export to Excel in the Ethiopian MoUDC format that consultants and public tenders expect.",
+      },
+    ],
+    relatedFeatures: ["boq-generation", "quantity-take-off", "federated-data-design"],
+  },
+  {
+    slug: "astm-a615",
+    menuLabel: "ASTM A615",
+    title: "ASTM A615 Reinforcement",
+    icon: Ruler,
+    tagline:
+      "Deformed steel bar standards used in Ethiopian practice — diameters, unit weights and schedules that match what suppliers sell.",
+    overview:
+      "Reinforcement in Ethiopia is commonly specified and supplied to ASTM A615 deformed bar standards alongside EBCS/BS detailing rules. Digital Mehandis schedules bars by the diameters Ethiopian suppliers actually stock, applies standard unit weights per metre, and computes cutting lengths and totals that match supplier quotations — so the BBS, the order and the BOQ rebar line all agree.",
+    points: [
+      {
+        title: "Standard bar diameters & weights",
+        desc: "From Ø6 to Ø32 mm, unit weights follow standard deformed-bar values, so scheduled kilograms match delivered kilograms.",
+      },
+      {
+        title: "EBCS / BS 8666 detailing",
+        desc: "Choose your scheduling standard per bar; laps compute as 50d (EBCS 3) or 40d (BS 8666) with shape-accurate cutting lengths.",
+      },
+      {
+        title: "Supplier-ready cutting lists",
+        desc: "Exports group bars by mark and diameter for batch cutting — the same document the steel yard works from.",
+      },
+      {
+        title: "Beam steel in one pass",
+        desc: "Beam Detailing totals longitudinal bars and links (e.g. 42.818 kg for the default 4 m beam) ready to sync into the schedule.",
+      },
+    ],
+    relatedFeatures: ["bar-bending-schedule", "boq-generation", "quantity-take-off"],
+  },
+  {
+    slug: "security-data-privacy",
+    menuLabel: "Security & Data Privacy",
+    title: "Security & Data Privacy",
+    icon: Lock,
+    tagline:
+      "Hashed passwords, role-based accounts, encrypted connections and a complete audit trail on every project.",
+    overview:
+      "Project cost data is commercially sensitive. Digital Mehandis protects it with bcrypt-hashed passwords (raw passwords are never stored), token-based sessions, and TLS connections with full certificate verification between the app and its database. Accounts carry roles (Student, QS Professional, Contractor, Admin) and every significant action — saves, syncs, approvals, exports — is written to the project audit log, so responsibility is always clear.",
+    points: [
+      {
+        title: "Passwords hashed, never stored raw",
+        desc: "Credentials are hashed with bcrypt before storage; session tokens are issued on login and sessions expire after idle periods.",
+      },
+      {
+        title: "Role-based accounts",
+        desc: "Registration captures your professional role, and administrator privileges are granted deliberately — never self-assigned.",
+      },
+      {
+        title: "Encrypted end to end",
+        desc: "Connections use HTTPS with verified TLS certificates — the app verifies the database server's certificate chain rather than trusting blindly.",
+      },
+      {
+        title: "Accountability by design",
+        desc: "The Audit tab records who approved which quantity and when — the paper trail public and consultant work demands.",
+      },
+    ],
+    relatedFeatures: ["federated-data-design", "boq-generation", "pdf-drawing-upload"],
+  },
+];
+
+export const standardBySlug = (slug: string) =>
+  STANDARDS.find((s) => s.slug === slug);
+
+/* ------------------------------------------------------------------ */
+/* Solutions pages (Solutions menu)                                    */
+/* ------------------------------------------------------------------ */
+
+export interface SolutionPage {
+  slug: string;
+  menuLabel: string;
+  group: "Industries" | "Use Cases";
+  title: string;
+  icon: LucideIcon;
+  tagline: string;
+  challenge: string;
+  helps: { title: string; desc: string }[];
+  featureSlugs: string[];
+}
+
+export const SOLUTIONS: SolutionPage[] = [
+  {
+    slug: "building-construction",
+    menuLabel: "Building Construction",
+    title: "Building Construction",
+    group: "Industries",
+    icon: Building2,
+    tagline:
+      "For developers and contractors building residential, commercial and institutional buildings in Ethiopia.",
+    challenge:
+      "Building projects live or die on coordination between drawings, quantities and prices. When the architectural plan changes, the take-off, the rebar schedule and the BOQ must all move together — spreadsheets make that a weekly reconciliation exercise.",
+    helps: [
+      { title: "Measure once, price everywhere", desc: "Take-off quantities feed BOQ items directly, so a design change ripples into cost instantly instead of next week." },
+      { title: "Steel without surprises", desc: "Bar Schedule and Beam Detailing produce cutting lists and weights your supplier quotes from — the same numbers in your BOQ." },
+      { title: "See the frame before you pour", desc: "Building 3D gives a rotatable structural preview for coordination with architects and site teams." },
+    ],
+    featureSlugs: ["quantity-take-off", "bar-bending-schedule", "boq-generation"],
+  },
+  {
+    slug: "infrastructure-roads",
+    menuLabel: "Infrastructure & Roads",
+    title: "Infrastructure & Roads",
+    group: "Industries",
+    icon: Route,
+    tagline:
+      "Measured quantities and priced bills for roads, drainage and civil works — in the MoUDC format tenders expect.",
+    challenge:
+      "Infrastructure bills are quantity-heavy: bulk excavation, concrete volumes, reinforcement tonnages. Producing them from disconnected spreadsheets invites arithmetic drift between the measurement, the pricing and the tender document.",
+    helps: [
+      { title: "Bulk quantities, cleanly structured", desc: "Substructure/superstructure take-off with units from m³ to kg keeps earthworks and concrete volumes organised for pricing." },
+      { title: "Government-rate pricing", desc: "Price every line against the MoWUD schedule with contractor-grade markups, in ETB, ready for tender schedules." },
+      { title: "Exportable tender documents", desc: "Generate the BOQ and export to Excel in MoUDC format for bidding and engineer review." },
+    ],
+    featureSlugs: ["quantity-take-off", "boq-generation", "federated-data-design"],
+  },
+  {
+    slug: "public-government",
+    menuLabel: "Public & Government",
+    title: "Public & Government",
+    group: "Industries",
+    icon: Landmark,
+    tagline:
+      "Transparent, auditable BOQs on the official MoUDC basis — built for public procurement and supervision.",
+    challenge:
+      "Public projects must defend every birr. Quantities need sources, rates need an official basis, and approvals need a paper trail that survives audit — a spreadsheet edited by many hands cannot provide that.",
+    helps: [
+      { title: "Official MoUDC basis", desc: "Bills are priced from the MoWUD government schedule with declared contractor grade and markups." },
+      { title: "Approval before inclusion", desc: "Detected quantities wait as Suggestions for human approval — nothing enters the bill silently." },
+      { title: "Complete audit trail", desc: "Saves, syncs, approvals and exports are logged per project, ready for internal or external audit." },
+    ],
+    featureSlugs: ["boq-generation", "federated-data-design", "bar-bending-schedule"],
+  },
+  {
+    slug: "universities-research",
+    menuLabel: "Universities & Research",
+    title: "Universities & Research",
+    group: "Industries",
+    icon: GraduationCap,
+    tagline:
+      "A free teaching and research platform for QS and engineering programmes across Ethiopia.",
+    challenge:
+      "Students learn quantity surveying from textbook examples, then meet real practice — rate schedules, lap rules, BOQ formats — with no safe environment to practise. Universities need tooling that mirrors professional workflow without licence costs.",
+    helps: [
+      { title: "Free for students and staff", desc: "The Community Edition is free and open source — every student can run the full workflow." },
+      { title: "Learn by doing, with guardrails", desc: "Worked examples (e.g. the 42.818 kg beam), a built-in glossary and step-by-step guide teach as they go." },
+      { title: "Real standards data", desc: "MoWUD rates, EBCS detailing and BS 8666 laps — the actual references graduates will use at work." },
+    ],
+    featureSlugs: ["quantity-take-off", "bar-bending-schedule", "boq-generation"],
+  },
+  {
+    slug: "engineering-consultancies",
+    menuLabel: "Engineering Consultancies",
+    title: "Engineering Consultancies",
+    group: "Industries",
+    icon: PencilRuler,
+    tagline:
+      "Consultants' deliverables — BOQs, BBS and cost reports — produced from one traceable project model.",
+    challenge:
+      "Consultancies issue quantities, estimates and schedules that clients and contractors build from. Rebuilding the same numbers across take-off sheets, BBS workbooks and priced bills wastes senior time and introduces version chaos.",
+    helps: [
+      { title: "One model, many deliverables", desc: "Drawings, take-off, steel and rates in a single workspace generate consistent BOQ and BBS exports." },
+      { title: "Reviewable automation", desc: "CAD-detected quantities arrive with confidence scores for junior-to-senior checking before approval." },
+      { title: "Defensible numbers", desc: "Every figure traces back through sources and the audit log when a client queries it." },
+    ],
+    featureSlugs: ["federated-data-design", "boq-generation", "bar-bending-schedule"],
+  },
+  {
+    slug: "ngos-foundations",
+    menuLabel: "NGOs & Foundations",
+    title: "NGOs & Foundations",
+    group: "Industries",
+    icon: HeartHandshake,
+    tagline:
+      "Cost-transparent project documentation for donor-funded construction — every birr traceable to a measured quantity.",
+    challenge:
+      "Donor-funded works must demonstrate value for money to boards and back-donors. That means BOQs priced on recognised rates, quantities an auditor can re-measure, and approvals that are recorded — not asserted.",
+    helps: [
+      { title: "Recognised rate basis", desc: "MoWUD government rates with declared markups give donors a familiar, defensible pricing basis." },
+      { title: "Measured, then approved", desc: "Quantities are measured in take-off or detected and approved in Suggestions — never typed straight into a bill." },
+      { title: "Reporting-ready exports", desc: "Excel BOQ and cutting-list exports slot directly into donor progress and financial reports." },
+    ],
+    featureSlugs: ["boq-generation", "quantity-take-off", "federated-data-design"],
+  },
+  {
+    slug: "quantity-surveying",
+    menuLabel: "Quantity Surveying",
+    title: "Quantity Surveying",
+    group: "Use Cases",
+    icon: ClipboardList,
+    tagline:
+      "The complete QS workflow — measure, detail steel, price, verify and export — in one workspace.",
+    challenge:
+      "A QS's week spans drawing issue, measurement, steel schedules, pricing and reporting. Traditional tooling forces re-entry at every hand-off and loses the thread between measurement and money.",
+    helps: [
+      { title: "Measure in Take-off", desc: "Substructure and superstructure sheets with live totals keep measurement and cost in the same view." },
+      { title: "Detail steel in Bar Schedule", desc: "BBS calculations and the beam calculator turn reinforcement into weights and cutting lists." },
+      { title: "Price and hand over", desc: "BOQ generation against MoUDC rates, reviewed suggestions and Excel exports complete the deliverable." },
+    ],
+    featureSlugs: ["quantity-take-off", "bar-bending-schedule", "boq-generation"],
+  },
+  {
+    slug: "cost-estimation-budgeting",
+    menuLabel: "Cost Estimation & Budgeting",
+    title: "Cost Estimation & Budgeting",
+    group: "Use Cases",
+    icon: Calculator,
+    tagline:
+      "Early estimates to tender prices — live ETB totals that move the moment a quantity or markup changes.",
+    challenge:
+      "Estimates go stale the moment a spreadsheet is saved. Clients ask 'what changed?' and the answer is a diff of attachments. Live-linked quantities and rates make the estimate a current view, not a snapshot.",
+    helps: [
+      { title: "Live take-off totals", desc: "The take-off sheet prices itself from linked rates as you measure — no separate costing copy to maintain." },
+      { title: "Transparent markups", desc: "Pricing Settings show Direct Cost becoming Final Rate per item with your contractor grade applied." },
+      { title: "Budget-grade BOQs", desc: "Generate sectioned BOQs (sub/superstructure) for feasibility budgets and tender pricing alike." },
+    ],
+    featureSlugs: ["quantity-take-off", "boq-generation", "federated-data-design"],
+  },
+  {
+    slug: "structural-design-support",
+    menuLabel: "Structural Design Support",
+    title: "Structural Design Support",
+    group: "Use Cases",
+    icon: Box,
+    tagline:
+      "Preliminary beam detailing, BBS weights and a 3D frame preview that support — never replace — engineering judgement.",
+    challenge:
+      "Detailing reinforcement early surfaces coordination problems while they are cheap: congested beams, missing laps, steel tonnages that blow the budget. Engineers need quick preliminary numbers before full design.",
+    helps: [
+      { title: "Beam Detailing calculator", desc: "Span, section, cover and bar selection return preliminary weights instantly (42.818 kg worked example in the guide)." },
+      { title: "Code-based BBS", desc: "EBCS 3 / BS 8666 laps and shape formulas produce schedules ready for engineer checking." },
+      { title: "3D coordination preview", desc: "Building 3D visualises columns, beams and slabs to catch grid and constructability issues early." },
+    ],
+    featureSlugs: ["bar-bending-schedule", "federated-data-design", "quantity-take-off"],
+  },
+  {
+    slug: "project-cost-reporting",
+    menuLabel: "Project Cost Reporting",
+    title: "Project Cost Reporting",
+    group: "Use Cases",
+    icon: BarChart3,
+    tagline:
+      "Sectioned BOQs, sub/superstructure splits and audit trails that turn project data into board-ready reports.",
+    challenge:
+      "Cost reports assembled from scattered spreadsheets disagree with each other and cannot be reconciled to source measurements when challenged by clients or auditors.",
+    helps: [
+      { title: "One cost truth", desc: "BOQ amounts derive from the same take-off and rates everywhere — reports reconcile by construction." },
+      { title: "Section-level visibility", desc: "Subtotal by substructure/superstructure and WBS distribution show where money sits in the works." },
+      { title: "Auditable exports", desc: "Excel exports plus the in-app audit log give finance teams a defensible trail from report to measurement." },
+    ],
+    featureSlugs: ["boq-generation", "federated-data-design", "quantity-take-off"],
+  },
+  {
+    slug: "tender-documentation",
+    menuLabel: "Tender Documentation",
+    title: "Tender Documentation",
+    group: "Use Cases",
+    icon: FileText,
+    tagline:
+      "MoUDC-format BOQs and cutting lists, exported cleanly for tender issue and bidder pricing.",
+    challenge:
+      "Tender documents must be unambiguous: same quantities for every bidder, recognised format, no pricing baked in opaquely. Spreadsheet bills invite bidder queries and non-comparable bids.",
+    helps: [
+      { title: "MoUDC-format BOQ export", desc: "Generate the bill in the Ethiopian MoUDC format from measured quantities and export to Excel for issue." },
+      { title: "Consistent for all bidders", desc: "One generated document set — BOQ plus BBS/cutting list — means bids price identical scope." },
+      { title: "Version-traceable issue", desc: "Generation and approvals are audit-logged, so the issued set can be identified and reproduced." },
+    ],
+    featureSlugs: ["boq-generation", "bar-bending-schedule", "quantity-take-off"],
+  },
+  {
+    slug: "boq-verification",
+    menuLabel: "BOQ Verification",
+    title: "BOQ Verification",
+    group: "Use Cases",
+    icon: ShieldCheck,
+    tagline:
+      "Verify every line back to its measurement — confidence-scored suggestions, source links and a full audit trail.",
+    challenge:
+      "Checking a BOQ means re-measuring in the dark: which lines came from which drawing, which rate, whose approval? Without lineage, verification is re-doing the whole job.",
+    helps: [
+      { title: "Confidence-scored review", desc: "Detected quantities carry confidence ratings; reviewers focus effort where detection is doubtful." },
+      { title: "Sources attached to lines", desc: "BOQ items carry their quantity sources (take-off, drawings, BBS), so any amount can be traced." },
+      { title: "Audit log evidence", desc: "Who approved what, and when, is recorded — verification becomes inspection, not archaeology." },
+    ],
+    featureSlugs: ["federated-data-design", "boq-generation", "pdf-drawing-upload"],
+  },
+];
+
+export const solutionBySlug = (slug: string) =>
+  SOLUTIONS.find((s) => s.slug === slug);
+

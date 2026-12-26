@@ -25,9 +25,10 @@ const COLUMNS: { heading: string; links: { label: string; href: string; external
   {
     heading: "Standards",
     links: [
-      { label: "EBCS — Ethiopian Building Code", href: "/resources/user-guide" },
-      { label: "MoUDC Schedule of Rates", href: "/resources/user-guide" },
-      { label: "ASTM A615 / BS 8666", href: "/resources/glossary" },
+      { label: "EBCS Compliance", href: "/standards/ebcs-compliance" },
+      { label: "MoUDC Rates", href: "/standards/moudc-rates" },
+      { label: "ASTM A615 Reinforcement", href: "/standards/astm-a615" },
+      { label: "Security & Data Privacy", href: "/standards/security-data-privacy" },
       { label: "GNU GPL v3 License", href: "https://github.com/RandomCreatives/DigitalMehandis_v1.0.0", external: true },
     ],
   },
