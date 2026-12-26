@@ -22,7 +22,13 @@ const STATS = [
 ];
 
 const PRODUCT_GROUPS = [
-  { heading: "Features", items: [{ label: "Federated Data Design" }, { label: "BOQ Generation" }, { label: "Bar Bending Schedule" }, { label: "PDF Drawing Upload" }, { label: "Quantity Take-off" }] },
+  { heading: "Features", items: [
+    { label: "Federated Data Design", href: "/features/federated-data-design" },
+    { label: "BOQ Generation", href: "/features/boq-generation" },
+    { label: "Bar Bending Schedule", href: "/features/bar-bending-schedule" },
+    { label: "PDF Drawing Upload", href: "/features/pdf-drawing-upload" },
+    { label: "Quantity Take-off", href: "/features/quantity-take-off" },
+  ] },
   { heading: "Editions", items: [{ label: "Community Edition" }, { label: "Enterprise Edition", badge: "Coming Soon" }] },
   { heading: "Standards", items: [{ label: "EBCS Compliance" }, { label: "MoUDC Rates" }, { label: "ASTM A615" }, { label: "Security & Data Privacy" }] },
 ];
@@ -33,9 +39,24 @@ const SOLUTIONS_GROUPS = [
 ];
 
 const RESOURCES_GROUPS = [
-  { heading: "Support", items: [{ label: "Documentation & Help" }, { label: "FAQs" }, { label: "Glossary" }, { label: "Training & Consulting" }, { label: "Contact" }] },
-  { heading: "Product Resources", items: [{ label: "Roadmap" }, { label: "Release Notes" }, { label: "User Guide" }] },
-  { heading: "Company", items: [{ label: "About Us" }, { label: "GitHub Repository" }, { label: "Careers", badge: "We are hiring" }, { label: "Newsletter" }] },
+  { heading: "Support", items: [
+    { label: "Documentation & Help", href: "/resources/user-guide" },
+    { label: "FAQs", href: "/resources/faqs" },
+    { label: "Glossary", href: "/resources/glossary" },
+    { label: "Training & Consulting", href: "/contact" },
+    { label: "Contact", href: "/contact" },
+  ] },
+  { heading: "Product Resources", items: [
+    { label: "Roadmap" },
+    { label: "Release Notes" },
+    { label: "User Guide", href: "/resources/user-guide" },
+  ] },
+  { heading: "Company", items: [
+    { label: "About Us", href: "/about" },
+    { label: "GitHub Repository", href: "https://github.com/RandomCreatives/DigitalMehandis_v1.0.0" },
+    { label: "Careers", badge: "We are hiring" },
+    { label: "Newsletter" },
+  ] },
 ];
 
 export default function LandingPage() {
@@ -100,7 +121,7 @@ export default function LandingPage() {
             <NavDropdown label="Product"   groups={PRODUCT_GROUPS} />
             <NavDropdown label="Solutions" groups={SOLUTIONS_GROUPS} />
             <NavDropdown label="Resources" groups={RESOURCES_GROUPS} />
-            <a href="#contact" className="text-sm font-medium transition-colors" style={{ color: textMuted }} onMouseEnter={(e) => (e.currentTarget.style.color = textPri)} onMouseLeave={(e) => (e.currentTarget.style.color = textMuted)}>Contact Us</a>
+            <Link href="/contact" className="text-sm font-medium transition-colors" style={{ color: textMuted }} onMouseEnter={(e) => (e.currentTarget.style.color = textPri)} onMouseLeave={(e) => (e.currentTarget.style.color = textMuted)}>Contact Us</Link>
           </nav>
 
           <div className="flex items-center gap-3">
