@@ -19,7 +19,7 @@ import re
 
 ITEM_START_RE = re.compile(r"^\s*(\d+(?:\.\d+)*)\s+(.*)$")
 ROW_TAIL_RE = re.compile(
-    r"\b(m²|m³|m2|m3|sqm|cum|kg|pcs|quintal|qtl|lsum|ls|m|no|nr)\.?\s+"
+    r"\b(m²|m³|m2|m3|sqm|cum|kg|pcs|quintal|qtl|lsum|ls|ml|m|no|nr)\.?\s+"
     r"([\d,]+(?:\.\d{1,2})?)\s*$",
     re.IGNORECASE,
 )

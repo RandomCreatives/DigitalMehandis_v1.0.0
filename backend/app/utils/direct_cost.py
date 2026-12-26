@@ -25,6 +25,7 @@ ITEM_CODE_RE = re.compile(r"^\d+(\.\d+)*$")
 _UNIT_ALIASES = {
     "m": "m",
     "m1": "m",
+    "ml": "m",  # OCR misread of linear "m" in bureau scans; book has no millilitre items
     "m2": "m²",
     "sqm": "m²",
     "sq.m": "m²",
