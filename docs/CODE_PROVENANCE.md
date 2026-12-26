@@ -68,6 +68,25 @@ identifiers, assets, embedded data, sample projects, or branding, and it does
 not use ET's WebAssembly module or custom export writers. The permission
 requirements above still apply in full before any ET-derived extraction.
 
+## Addendum 2026-12-21 — ET ownership stated; componentwise adoption planned later
+
+The user has stated in this project that ET Detail is also their project and
+that the detailing system may be adopted into Digital Mehandis **later** —
+component by component (member-aware detailing rules, readability/analysis
+tables), clean-room style into the Digital Mehandis backend, feeding the
+existing BBS → PENDING suggestion → QS review → BOQ pipeline. The standalone
+ET HTML application will not be merged wholesale.
+
+**Status remains: no ET Detail code has been imported.** Before any
+ET-derived component is adopted, record: the exact license/permission terms
+(compatible with Digital Mehandis's GPL-3.0-or-later distribution), a pristine
+readable source with hash, and a third-party asset inventory — alongside the
+academic/standards documents being collected in the project knowledge base
+(`docs/KNOWLEDGE_BASE.md`, originals in Google Drive). Until then, ET-derived
+requirements continue to be reimplemented independently (as with the beam
+detailing POC and Building 3D v1), and ET's rules are treated as hypotheses to
+validate against the knowledge-base sources and QS review.
+
 ## Import checklist
 
 Every future imported component should add an entry containing:
