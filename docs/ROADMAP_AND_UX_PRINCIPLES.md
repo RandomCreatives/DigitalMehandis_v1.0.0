@@ -90,3 +90,18 @@ unified discipline shell) is checked against this list before merge:
 workflow? Does it look and behave like the rest of Digital Mehandis? Could
 a user misread what a number, status, or button means?* If in doubt, choose
 the option the user would describe as clearest.
+
+## Long-run: open community-tool ecosystem (user idea, 2026-12-26)
+
+DM's input doors multiply if Ethiopian/African developers build
+open-source extraction tools (CAD plugins, ETABS exporters, viewers,
+schedule readers) that feed the **same PENDING-suggestion pool**.
+DM's job is to keep the input contract simple and stable (suggestion
+JSON/API), publish the formats, and curate/credit tools via the
+knowledge base — letting many small community tools grow the federation
+instead of DM building every door itself. Quality is gated by design:
+everything arrives as PENDING until QS review, so openness does not
+weaken trust. Signal: agent-assisted CAD workflows (e.g. Autodesk's
+Fusion 360 → Revit agent article, KB-W13) keep lowering the barrier to
+building such tools. First-party precedent: the user-side ETABS
+extractor pattern (KB-W11).
