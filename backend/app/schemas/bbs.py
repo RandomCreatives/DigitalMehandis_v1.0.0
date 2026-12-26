@@ -63,6 +63,28 @@ class CuttingListItem(BaseModel):
     total_weight_kg: float
 
 
+class DiameterSummaryItem(BaseModel):
+    diameter_mm: int
+    total_qty: int
+    total_weight_kg: float
+
+
+class BBSSectionSchedule(BaseModel):
+    section: str
+    rows: list[BBSBarOut]
+    subtotal_kg: float
+    total_qty: int
+
+
+class BBSScheduleOut(BaseModel):
+    """Ethiopian-format Bar Bending Schedule (grouped + subtotalled)."""
+
+    sections: list[BBSSectionSchedule]
+    by_diameter: list[DiameterSummaryItem]
+    grand_total_kg: float
+    total_qty: int
+
+
 # ── Beam detailing (Structural POC, clean-room implementation) ────────────────
 
 class BeamDetailingRequest(BaseModel):
