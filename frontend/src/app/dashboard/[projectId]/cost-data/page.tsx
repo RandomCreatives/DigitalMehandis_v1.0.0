@@ -25,48 +25,92 @@ interface TaskGroup {
   items: TaskItem[];
 }
 
-// ── Load JSON task files ──────────────────────────────────────────────────────
-// Files are served from /attachments/ (public folder) or fetched via API.
-// We embed the known file list; more can be added later.
+// ── Bureau Direct Cost editions ───────────────────────────────────────────────
+// Parsed quarterly editions (Addis Ababa DC Bureau) are served from
+// /cost-data/aa-dc-<year>-q<n>.json — generated from data/direct_cost/ at the
+// repo root (see README there). Items group by bureau section (§ = first
+// item-number segment), mirroring the book so pages can be checked in order.
 
-const TASK_FILES: { label: string; file: string }[] = [
-  { label: "Excavation & Earth Work",         file: "Task_Excavation_and_Earth_Work.json" },
-  { label: "Excavation & Earth Work (Manual)", file: "Task_Excavation_and_Earth_Work_Mechanized.json" },
-  { label: "Concrete Work",                   file: "Task_Concrete_Work.json" },
-  { label: "Masonry & Block Work",            file: "Task_Masonary_and_Block_Work.json" },
-  { label: "Demolishing",                     file: "Task_Demolishing.json" },
-];
-
-function parseCost(raw: string | null | undefined): number | null {
-  if (!raw) return null;
-  // Remove commas, spaces, OCR artifacts like 'l' instead of '1'
-  const cleaned = String(raw).replace(/,/g, "").replace(/\s/g, "").replace(/l/g, "1");
-  const n = parseFloat(cleaned);
-  return isNaN(n) ? null : n;
+interface EditionItem {
+  item_code: string;
+  description: string;
+  unit: string;
+  rate_per_unit: number;
 }
 
-async function loadTaskGroup(label: string, file: string): Promise<TaskGroup> {
+interface EditionFile {
+  year_ec: number;
+  quarter: number;
+  items: EditionItem[];
+}
+
+const EDITIONS: { file: string }[] = [{ file: "aa-dc-2019-q1.json" }];
+
+// Section titles by § number (content-derived from the 2019-Q1 edition).
+const SECTION_TITLES: Record<string, string> = {
+  "1": "Demolishing",
+  "2": "Excavation & Earthwork (Mechanized)",
+  "3": "Excavation & Earthwork (Manual)",
+  "4": "Concrete Work — Substructure (incl. Formwork & Reinforcement)",
+  "5": "Masonry & Block Work",
+  "6": "Superstructure — Concrete & Roof Cover",
+  "7": "Superstructure — Concrete & Ceilings",
+  "8": "Metal Windows, Doors & Steel Work",
+  "9": "Plastering & Finishes",
+  "10": "Electrical Works — Cables (§10)",
+  "11": "Conduits & PVC Pipes",
+  "12": "Electrical Works — Cables (§12)",
+  "13": "Lighting",
+  "14": "Cable Trays & Metal Works",
+  "15": "Cable Trays & Trunking",
+  "16": "Trunking",
+};
+
+function sectionKey(itemCode: string): string {
+  const seg = itemCode.split(".")[0];
+  return /^\d+$/.test(seg) && Number(seg) >= 1 && Number(seg) <= 16 ? seg : "other";
+}
+
+function compareItemCode(a: string, b: string): number {
+  const pa = a.split(".").map((s) => (/^\d+$/.test(s) ? Number(s) : s));
+  const pb = b.split(".").map((s) => (/^\d+$/.test(s) ? Number(s) : s));
+  for (let i = 0; i < Math.min(pa.length, pb.length); i++) {
+    if (pa[i] === pb[i]) continue;
+    if (typeof pa[i] === "number" && typeof pb[i] === "number") return (pa[i] as number) - (pb[i] as number);
+    return String(pa[i]).localeCompare(String(pb[i]));
+  }
+  return pa.length - pb.length;
+}
+
+async function loadEditionGroups(file: string): Promise<TaskGroup[]> {
   try {
-    const res = await fetch(`/attachments/${file}`);
-    const raw: { ID: string | null; Description: string; Unit: string | null; Cost: string | null }[] = await res.json();
-    let currentSection = label;
-    const items: TaskItem[] = raw.map((row, idx) => {
-      const cost = parseCost(row.Cost);
-      const isHeader = !row.Unit && cost === null;
-      if (isHeader && row.Description) currentSection = row.Description;
-      return {
-        id: `${file}:${idx}`,
-        item_no: row.ID ?? null,
-        description: row.Description,
-        unit: row.Unit ?? null,
-        cost,
-        section: currentSection,
-        is_header: isHeader,
-      };
+    const res = await fetch(`/cost-data/${file}`);
+    if (!res.ok) return [];
+    const raw = (await res.json()) as EditionFile;
+    const bySection = new Map<string, TaskItem[]>();
+    raw.items.forEach((row, idx) => {
+      const key = sectionKey(row.item_code);
+      const title = key === "other" ? "OTHER — VERIFY" : SECTION_TITLES[key];
+      const list = bySection.get(key) ?? [];
+      list.push({
+        id: `${file}:${row.item_code}:${idx}`,
+        item_no: row.item_code,
+        description: row.description,
+        unit: row.unit,
+        cost: row.rate_per_unit,
+        section: title,
+        is_header: false,
+      });
+      bySection.set(key, list);
     });
-    return { name: label, items };
+    return [...bySection.entries()]
+      .sort(([a], [b]) => (a === "other" ? 1 : b === "other" ? -1 : Number(a) - Number(b)))
+      .map(([key, items]) => ({
+        name: key === "other" ? "Other — verify against book" : `§${key} · ${SECTION_TITLES[key]}`,
+        items: items.sort((x, y) => compareItemCode(x.item_no ?? "", y.item_no ?? "")),
+      }));
   } catch {
-    return { name: label, items: [] };
+    return [];
   }
 }
 
@@ -83,13 +127,12 @@ export default function CostDataPage() {
   const [addedIds, setAddedIds] = useState<Set<string>>(new Set());
   const [adding, setAdding] = useState(false);
 
-  // Load all task files on mount
+  // Load bureau Direct Cost edition(s) on mount
   useEffect(() => {
     async function load() {
       setLoading(true);
-      const loaded = await Promise.all(
-        TASK_FILES.map((f) => loadTaskGroup(f.label, f.file))
-      );
+      const perEdition = await Promise.all(EDITIONS.map((e) => loadEditionGroups(e.file)));
+      const loaded = perEdition.flat();
       setGroups(loaded);
       // Expand first group by default
       if (loaded.length > 0) setExpandedGroups(new Set([loaded[0].name]));
@@ -186,7 +229,7 @@ export default function CostDataPage() {
           <div>
             <h2 className="text-title-sm text-on-surface">Cost Data</h2>
             <p className="text-xs text-on-surface-variant mt-0.5">
-              MoWUD 2018 Q3 · Select items to add to your BOQ
+              Addis Ababa Bureau Direct Cost · AA-DC 2019-Q1 · Select items to add to your BOQ
             </p>
           </div>
           {/* Search */}
