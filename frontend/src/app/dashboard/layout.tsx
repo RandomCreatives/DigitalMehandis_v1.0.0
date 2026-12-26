@@ -84,8 +84,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       <aside className="w-56 bg-primary text-white flex flex-col shrink-0">
         {/* Brand */}
         <div className="px-5 py-4 border-b border-white/10">
-          <p className="text-lg font-bold tracking-tight leading-none">Ethio-QS Engine</p>
-          <p className="text-xs text-white/50 mt-0.5">Quantity Surveying Pro</p>
+          <p className="text-lg font-bold tracking-tight leading-none">Digital Mehandis</p>
+          <p className="text-xs text-white/50 mt-0.5">Quantity Surveying & Cost Management</p>
         </div>
 
         {/* Home button */}

@@ -91,7 +91,7 @@ export default function LandingPage() {
               <Layers size={16} className="text-white" />
             </div>
             <div>
-              <span className="font-bold text-sm" style={{ color: textPri }}>Ethio-QS Engine</span>
+              <span className="font-bold text-sm" style={{ color: textPri }}>Digital Mehandis</span>
               <span className="hidden sm:inline text-xs ml-2" style={{ color: textFaint }}>Federated Data Design</span>
             </div>
           </div>
@@ -387,7 +387,7 @@ export default function LandingPage() {
               <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: "rgba(235,105,5,0.8)" }}>
                 <Layers size={13} className="text-white" />
               </div>
-              <span className="font-bold text-sm" style={{ color: textPri }}>Ethio-QS Engine</span>
+              <span className="font-bold text-sm" style={{ color: textPri }}>Digital Mehandis</span>
             </div>
             <p className="text-xs leading-relaxed" style={{ color: textFaint }}>Federated Data Design for building construction in Ethiopia.</p>
           </div>
@@ -410,7 +410,7 @@ export default function LandingPage() {
           </div>
         </div>
         <div className="border-t px-6 py-4 max-w-6xl mx-auto flex items-center justify-between text-xs" style={{ borderColor: divider, color: textFaint }}>
-          <span>© {new Date().getFullYear()} EthioQS · Free forever, self-hostable</span>
+          <span>© {new Date().getFullYear()} Digital Mehandis</span>
           <div className="flex items-center gap-4">
             <button onClick={toggle} className="flex items-center gap-1.5 hover:text-orange-400 transition-colors">
               {dark ? <Sun size={13} /> : <Moon size={13} />} {dark ? "Light mode" : "Dark mode"}

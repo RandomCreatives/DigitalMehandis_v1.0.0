@@ -1,7 +1,7 @@
 """
-EthioQS — Ethiopian Quantity Surveying Tool
+Digital Mehandis — Quantity Surveying for Ethiopian Construction
 
-EthioQS is a free, open-source quantity surveying tool designed for Ethiopian
+Digital Mehandis is a quantity surveying tool designed for Ethiopian
 construction professionals, students, and contractors. It facilitates the
 entire quantity surveying workflow, from drawing management to Bill of
 Quantities (BOQ) generation.
