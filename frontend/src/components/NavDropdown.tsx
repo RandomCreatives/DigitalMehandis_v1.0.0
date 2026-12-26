@@ -1,9 +1,10 @@
 "use client";
+import Link from "next/link";
 import { useState, useRef } from "react";
 import { ChevronDown } from "lucide-react";
 import { useTheme } from "@/components/ThemeProvider";
 
-interface NavItem  { label: string; badge?: string; }
+interface NavItem  { label: string; badge?: string; href?: string; }
 interface NavGroup { heading: string; items: NavItem[]; }
 interface NavDropdownProps { label: string; groups: NavGroup[]; }
 
@@ -71,27 +72,49 @@ export function NavDropdown({ label, groups }: NavDropdownProps) {
                   {group.heading}
                 </p>
                 <ul className="space-y-3">
-                  {group.items.map((item) => (
-                    <li key={item.label}>
-                      <a
-                        href="#"
-                        className="flex items-center gap-2 text-sm transition-colors"
-                        style={{ color: itemColor }}
-                        onMouseEnter={(e) => (e.currentTarget.style.color = itemHover)}
-                        onMouseLeave={(e) => (e.currentTarget.style.color = itemColor)}
+                  {group.items.map((item) => {
+                    const badge = item.badge && (
+                      <span
+                        className="text-xs font-semibold px-2 py-0.5 rounded-full border"
+                        style={{ color: "#eb6905", borderColor: "rgba(235,105,5,0.4)", fontSize: "10px" }}
                       >
-                        {item.label}
-                        {item.badge && (
-                          <span
-                            className="text-xs font-semibold px-2 py-0.5 rounded-full border"
-                            style={{ color: "#eb6905", borderColor: "rgba(235,105,5,0.4)", fontSize: "10px" }}
-                          >
-                            {item.badge}
+                        {item.badge}
+                      </span>
+                    );
+                    const hoverProps = {
+                      onMouseEnter: (e: React.MouseEvent<HTMLElement>) => (e.currentTarget.style.color = itemHover),
+                      onMouseLeave: (e: React.MouseEvent<HTMLElement>) => (e.currentTarget.style.color = itemColor),
+                    };
+                    const cls = "flex items-center gap-2 text-sm transition-colors";
+                    if (!item.href) {
+                      return (
+                        <li key={item.label}>
+                          <span className={cls} style={{ color: itemColor }} {...hoverProps}>
+                            {item.label}
+                            {badge}
                           </span>
-                        )}
-                      </a>
-                    </li>
-                  ))}
+                        </li>
+                      );
+                    }
+                    if (item.href.startsWith("http")) {
+                      return (
+                        <li key={item.label}>
+                          <a href={item.href} target="_blank" rel="noreferrer" className={cls} style={{ color: itemColor }} {...hoverProps}>
+                            {item.label}
+                            {badge}
+                          </a>
+                        </li>
+                      );
+                    }
+                    return (
+                      <li key={item.label}>
+                        <Link href={item.href} className={cls} style={{ color: itemColor }} {...hoverProps}>
+                          {item.label}
+                          {badge}
+                        </Link>
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
             ))}
