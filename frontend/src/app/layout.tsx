@@ -3,8 +3,8 @@ import "./globals.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
 
 export const metadata: Metadata = {
-  title: "EthioQS — Ethiopian Quantity Surveying Tool",
-  description: "Free, open-source quantity surveying tool for Ethiopian construction professionals",
+  title: "Digital Mehandis — Quantity Surveying for Ethiopian Construction",
+  description: "Digital Mehandis is a quantity surveying platform for Ethiopian construction professionals: drawings, take-off, BOQ, BBS and government rates.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
