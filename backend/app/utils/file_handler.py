@@ -1,5 +1,5 @@
 """
-File upload handling — validates, stores, and extracts metadata from PDFs.
+File upload handling — validates, stores, and extracts metadata from drawing files (PDF, DXF, DWG).
 """
 import os
 import uuid
@@ -9,8 +9,15 @@ from app.core.config import get_settings
 
 settings = get_settings()
 
-ALLOWED_MIME_TYPES = {"application/pdf", "image/vnd.dxf", "application/dxf"}
-ALLOWED_EXTENSIONS = {".pdf", ".dxf"}
+ALLOWED_MIME_TYPES = {
+    "application/pdf",
+    "image/vnd.dxf",
+    "application/dxf",
+    "application/acad",
+    "image/vnd.dwg",
+    "application/octet-stream",
+}
+ALLOWED_EXTENSIONS = {".pdf", ".dxf", ".dwg"}
 
 
 async def save_upload(file: UploadFile, project_id: str) -> dict:
@@ -20,7 +27,7 @@ async def save_upload(file: UploadFile, project_id: str) -> dict:
     """
     ext = Path(file.filename or "").suffix.lower()
     if ext not in ALLOWED_EXTENSIONS:
-        raise HTTPException(status_code=400, detail=f"Unsupported file type: {ext}. Only PDF is supported in Phase 1.")
+        raise HTTPException(status_code=400, detail=f"Unsupported file type: {ext}. Supported: PDF, DXF, DWG.")
 
     content = await file.read()
     size_mb = len(content) / (1024 * 1024)
