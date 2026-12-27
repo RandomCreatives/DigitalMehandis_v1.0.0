@@ -105,3 +105,21 @@ weaken trust. Signal: agent-assisted CAD workflows (e.g. Autodesk's
 Fusion 360 → Revit agent article, KB-W13) keep lowering the barrier to
 building such tools. First-party precedent: the user-side ETABS
 extractor pattern (KB-W11).
+
+## Long-run: AI element differentiation (user idea, 2026-12-27)
+
+Viewer first, minimal: the read-only simple-viewer core (KB-W16,
+MLightCAD) stripped to DM's review POV — navigate, layers, click an
+element, see its DM record. No AI surface in that core.
+
+Later, an AI layer may **differentiate elements** — classify raw
+geometry + text into beams, columns, walls, slabs, doors, grids — and
+feed the same PENDING-suggestion pool as every other door. QS remains
+the judge: AI proposes with source refs and confidence (R-06),
+deterministic Path-A rules stay the first line wherever they are
+reliable, and nothing AI-produced is ever auto-approved. Pattern
+references (study clean-room): MLightCAD's `cad.*` script API / MCP
+tools / CAD Flow (KB-W16) and the DWG previewer's MCP quantity tools
+(KB-W18). Hard constraints inherited from the ecosystem model above:
+drawings stay within DM tenancy, and no AI component is a dependency
+of the minimal viewer — it must work fully without one.
