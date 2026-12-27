@@ -5,12 +5,18 @@ import { useDropzone } from "react-dropzone";
 import { useProjectStore } from "@/store/projectStore";
 import { api } from "@/lib/api";
 import type { Drawing, DrawingCategory } from "@/types";
-import { Upload, Trash2, FileText, Maximize2 } from "lucide-react";
+import { Upload, Trash2, FileText, Maximize2, Eye } from "lucide-react";
 import dynamic from "next/dynamic";
 
 // Dynamically import MeasurementCanvas to avoid SSR issues with Fabric.js / PDF.js
 const MeasurementCanvas = dynamic(
   () => import("@/components/MeasurementCanvas"),
+  { ssr: false }
+);
+
+// In-Browser CAD 1.0 viewer (SVG from stored DXF entities)
+const CadViewer = dynamic(
+  () => import("@/components/CadViewer"),
   { ssr: false }
 );
 
@@ -29,6 +35,7 @@ export default function DrawingsPage() {
   const [uploading, setUploading] = useState(false);
   const [category, setCategory] = useState<DrawingCategory>("ARCHITECTURAL");
   const [viewer, setViewer] = useState<ViewerState | null>(null);
+  const [cadViewer, setCadViewer] = useState<{ drawingId: string; drawingName: string } | null>(null);
   const [openingId, setOpeningId] = useState<string | null>(null);
 
   useEffect(() => { fetchProject(projectId); }, [projectId, fetchProject]);
@@ -98,6 +105,16 @@ export default function DrawingsPage() {
           blobUrl={viewer.blobUrl}
           drawingName={viewer.drawingName}
           onClose={closeViewer}
+        />
+      )}
+
+      {/* In-Browser CAD 1.0 viewer (DXF) */}
+      {cadViewer && (
+        <CadViewer
+          projectId={projectId}
+          drawingId={cadViewer.drawingId}
+          drawingName={cadViewer.drawingName}
+          onClose={() => setCadViewer(null)}
         />
       )}
 
@@ -184,6 +201,16 @@ export default function DrawingsPage() {
                             <Maximize2 size={14} />
                             {openingId === d.id ? "Opening…" : "Open in Viewer"}
                           </button>
+                          {d.filename.toLowerCase().endsWith(".dxf") && (
+                            <button
+                              onClick={() => setCadViewer({ drawingId: d.id, drawingName: d.filename })}
+                              className="btn-ghost py-1 px-2 flex items-center gap-1 text-primary"
+                              aria-label="Open in CAD 1.0 viewer"
+                            >
+                              <Eye size={14} />
+                              CAD 1.0
+                            </button>
+                          )}
                           <button
                             onClick={() => handleDelete(d.id)}
                             className="btn-ghost py-1 px-2 text-error"
