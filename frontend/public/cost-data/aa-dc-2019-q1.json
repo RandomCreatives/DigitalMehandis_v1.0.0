@@ -189,7 +189,7 @@
     {
       "item_code": "1.2.9",
       "description": "Cement screed floor",
-      "unit": "m",
+      "unit": "m²",
       "rate_per_unit": 26.38
     },
     {
