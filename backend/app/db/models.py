@@ -122,7 +122,7 @@ class Rate(Base):
     id: Mapped[uuid.UUID] = mapped_column(GUID(), primary_key=True, default=uuid.uuid4)
     project_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), ForeignKey("projects.id", ondelete="SET NULL"), nullable=True)
     item_code: Mapped[str | None] = mapped_column(String(50))
-    description: Mapped[str] = mapped_column(String(500), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
     unit: Mapped[str] = mapped_column(String(50), nullable=False)
     rate_per_unit: Mapped[float] = mapped_column(Numeric(15, 2), nullable=False)
     rate_source: Mapped[str | None] = mapped_column(String(255))
