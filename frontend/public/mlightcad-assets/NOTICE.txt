@@ -1,0 +1,20 @@
+MLightCAD DWG worker assets (DigitalMehandis prototype, KB-W16)
+================================================================
+
+This folder is served as-is so the browser can load the MLightCAD
+viewer's web workers next to the DWG wasm (the LibreDWG worker resolves
+libredwg-web.wasm via import.meta.url, so they must stay side by side).
+
+Files and provenance (exact pinned npm versions, see frontend/package.json):
+- mtext-renderer-worker.js  — @mlightcad/cad-simple-viewer@1.9.0 (MIT)
+- libredwg-parser-worker.js — @mlightcad/libredwg-converter@3.16.31 (GPL-3.0)
+- libredwg-web.wasm         — @mlightcad/libredwg-web (GPL-3.0, via the converter)
+- GPL-3.0-libredwg.txt      — GNU GPL v3 text from @mlightcad/libredwg-converter
+
+DigitalMehandis is distributed under GPL-3.0 (see /LICENSE in the repo
+root), which is compatible with the LibreDWG components above. Their
+complete corresponding source is available from the same npm packages
+(registry.npmjs.org) and from the GNU LibreDWG project
+(https://www.gnu.org/software/libredwg/). If you change versions,
+re-copy the worker + wasm from the new package's dist/ folder and
+update this notice.
