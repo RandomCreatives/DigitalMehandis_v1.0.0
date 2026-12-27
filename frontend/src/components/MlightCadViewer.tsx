@@ -31,12 +31,28 @@ interface Props {
   onClose: () => void;
 }
 
+// Cache-bust query: worker+wasm are a matched pair per converter release;
+// bump ?v= whenever the assets in public/mlightcad-assets/ change.
+const ASSET_V = "?v=conv-3.17.6-web-0.10.1";
 const WORKER_URLS = {
-  mtextRender: "/mlightcad-assets/mtext-renderer-worker.js",
-  dwgParser: "/mlightcad-assets/libredwg-parser-worker.js",
+  mtextRender: `/mlightcad-assets/mtext-renderer-worker.js${ASSET_V}`,
+  dwgParser: `/mlightcad-assets/libredwg-parser-worker.js${ASSET_V}`,
 };
 
 type Status = "loading-engine" | "parsing" | "ready" | "error";
+
+/** Extract a human-readable detail from an unknown error/event payload. */
+function describeEvent(e: any): string {
+  try {
+    const msg =
+      e?.error?.message || e?.message || e?.reason?.message || (typeof e === "string" ? e : "");
+    if (msg) return String(msg).slice(0, 300);
+    const s = JSON.stringify(e);
+    return s && s !== "{}" ? s.slice(0, 300) : "";
+  } catch {
+    return "";
+  }
+}
 
 export default function MlightCadViewer({ projectId, target, onClose }: Props) {
   const paneRef = useRef<HTMLDivElement>(null);
@@ -56,12 +72,22 @@ export default function MlightCadViewer({ projectId, target, onClose }: Props) {
     setStatus("parsing");
     setError(null);
     setMessage(`Parsing ${t.drawingName} in your browser…`);
+
+    let buffer: ArrayBuffer;
     try {
       const res = await api.get(
         `/projects/${projectId}/drawings/${t.drawingId}/file`,
         { responseType: "arraybuffer" }
       );
-      const buffer = res.data as ArrayBuffer;
+      buffer = res.data as ArrayBuffer;
+    } catch (e) {
+      console.error("MLightCAD: fetching drawing bytes failed:", e);
+      setStatus("error");
+      setError(`Failed to load "${t.drawingName}" from the server. ${describeEvent(e)}`);
+      return;
+    }
+
+    try {
       const mode = viewer?.AcEdOpenMode?.Read ?? 0; // AcEdOpenMode.Read
       const ok = await mgr.openDocument(t.drawingName, buffer, {
         mode,
@@ -73,13 +99,15 @@ export default function MlightCadViewer({ projectId, target, onClose }: Props) {
       if (!ok) {
         setStatus("error");
         setError(
-          "MLightCAD could not open this DWG. The file may use entities the LibreDWG parser does not cover yet — please also keep the DXF version for CAD 1.0."
+          "MLightCAD could not open this DWG. The file may use entities the LibreDWG parser does not cover yet — please also keep the DXF version for CAD 1.0. (Detail in browser console: F12)"
         );
       }
     } catch (e) {
-      console.error("MLightCAD open failed:", e);
+      console.error("MLightCAD parse/open failed:", e);
       setStatus("error");
-      setError("Failed to load the drawing file from the server.");
+      setError(
+        `MLightCAD could not parse this DWG. ${describeEvent(e)} The DXF version works in CAD 1.0.`
+      );
     }
   }
 
@@ -143,11 +171,13 @@ export default function MlightCadViewer({ projectId, target, onClose }: Props) {
         managerRef.current = mgr;
         readyRef.current = true;
 
-        mgr.events?.openFailed?.addEventListener(() => {
+        mgr.events?.openFailed?.addEventListener((args: any) => {
+          console.error("MLightCAD openFailed event:", args);
           if (!cancelled) {
             setStatus("error");
+            const detail = describeEvent(args);
             setError(
-              "MLightCAD failed to open this DWG (parser coverage or a damaged file). The DXF version works in CAD 1.0."
+              `MLightCAD failed to open this DWG (parser coverage or a damaged file). ${detail} The DXF version works in CAD 1.0.`
             );
           }
         });
