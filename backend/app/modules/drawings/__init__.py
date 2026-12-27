@@ -21,6 +21,7 @@ from app.schemas.drawing import (
 )
 from app.dependencies import get_current_user
 from app.utils.file_handler import save_upload, delete_file
+from app.utils.dxf_svg import build_dxf_svg
 from app.services.extraction_service import ExtractionService
 from app.services.conversion_service import ConversionService
 from app.services.bbs_extraction_service import BBSExtractionService
@@ -277,6 +278,26 @@ async def get_canvas_data(project_id: UUID, drawing_id: UUID, user: User = Depen
         return extractor.to_canvas_json()
     else:
         return {"type": "PDF"}
+
+@router.get("/projects/{project_id}/drawings/{drawing_id}/viewer-svg")
+async def get_drawing_viewer_svg(project_id: UUID, drawing_id: UUID, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """SVG rendering of the drawing's stored DXF entities for the CAD 1.0 viewer.
+
+    Built from persisted DXFEntity rows (not the uploaded file), grouped by
+    layer with per-element data attributes for click-through binding.
+    """
+    await _get_project(project_id, user, db)
+    await _get_drawing(drawing_id, project_id, db)
+
+    result = await db.execute(select(DXFEntity).where(DXFEntity.drawing_id == drawing_id))
+    rows = result.scalars().all()
+    if not rows:
+        raise HTTPException(status_code=404, detail="No processed DXF entities for this drawing yet — process the drawing first (PDFs open in the measurement viewer).")
+    try:
+        svg, meta = build_dxf_svg(rows)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    return {"svg": svg, "meta": meta}
 
 @router.get("/projects/{project_id}/drawings/{drawing_id}/analysis-status")
 async def get_analysis_status(project_id: UUID, drawing_id: UUID, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
