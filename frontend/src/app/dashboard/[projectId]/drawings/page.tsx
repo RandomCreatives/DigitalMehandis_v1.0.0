@@ -1,11 +1,11 @@
 "use client";
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { useParams } from "next/navigation";
 import { useDropzone } from "react-dropzone";
 import { useProjectStore } from "@/store/projectStore";
-import { api } from "@/lib/api";
+import { api, getApiErrorMessage } from "@/lib/api";
 import type { Drawing, DrawingCategory } from "@/types";
-import { Upload, Trash2, FileText, Maximize2, Eye, Boxes } from "lucide-react";
+import { Upload, Trash2, FileText, Maximize2, Eye, Boxes, X, CheckCircle2 } from "lucide-react";
 import dynamic from "next/dynamic";
 
 // Dynamically import MeasurementCanvas to avoid SSR issues with Fabric.js / PDF.js
@@ -35,11 +35,29 @@ interface ViewerState {
   drawingName: string;
 }
 
+type UploadStatus = "queued" | "uploading" | "processing" | "done" | "error" | "cancelled";
+
+interface UploadItem {
+  key: string;
+  name: string;
+  sizeMb: number;
+  ext: string;
+  progress: number; // upload bytes %, 0-100
+  status: UploadStatus;
+  detail?: string;
+  error?: string;
+  drawingId?: string;
+  controller?: AbortController;
+}
+
 export default function DrawingsPage() {
   const { projectId } = useParams<{ projectId: string }>();
   const { fetchProject } = useProjectStore();
   const [drawings, setDrawings] = useState<Drawing[]>([]);
-  const [uploading, setUploading] = useState(false);
+  const [uploads, setUploads] = useState<UploadItem[]>([]);
+  const uploadsRef = useRef<UploadItem[]>([]);
+  const filesRef = useRef<Map<string, File>>(new Map());
+  const runnerActiveRef = useRef(false);
   const [category, setCategory] = useState<DrawingCategory>("ARCHITECTURAL");
   const [viewer, setViewer] = useState<ViewerState | null>(null);
   const [cadViewer, setCadViewer] = useState<{ drawingId: string; drawingName: string } | null>(null);
@@ -55,20 +73,197 @@ export default function DrawingsPage() {
   }
   useEffect(() => { load(); }, [projectId]);
 
-  const onDrop = useCallback(async (files: File[]) => {
-    setUploading(true);
-    for (const file of files) {
-      const fd = new FormData();
-      fd.append("file", file);
-      await api.post(
+  // Warn before closing/reloading the tab mid-upload (cancel from the row instead).
+  const hasActiveUpload = uploads.some(
+    (u) => u.status === "queued" || u.status === "uploading"
+  );
+  useEffect(() => {
+    if (!hasActiveUpload) return;
+    const handler = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [hasActiveUpload]);
+
+  function patchUpload(key: string, patch: Partial<UploadItem>) {
+    setUploads((prev) => {
+      const next = prev.map((u) => (u.key === key ? { ...u, ...patch } : u));
+      uploadsRef.current = next;
+      return next;
+    });
+  }
+
+  async function pollProcessing(key: string, drawingId: string) {
+    for (let attempt = 0; attempt < 40; attempt++) {
+      await new Promise((r) => setTimeout(r, 3000));
+      if (!uploadsRef.current.some((u) => u.key === key)) return; // dismissed
+      try {
+        const { data } = await api.get(
+          `/projects/${projectId}/drawings/${drawingId}/analysis-status`
+        );
+        if (data.status === "COMPLETED") {
+          patchUpload(key, {
+            status: "done",
+            detail: `${data.entities_found ?? 0} entities · ${data.suggestions_generated ?? 0} suggestions generated`,
+          });
+          return;
+        }
+        if (data.status === "FAILED") {
+          patchUpload(key, {
+            status: "error",
+            error: "Data processing failed — the file is stored. You can open it in the viewer or upload again.",
+          });
+          return;
+        }
+      } catch {
+        /* transient — keep waiting */
+      }
+    }
+    patchUpload(key, {
+      status: "done",
+      detail: "Still processing in the background — suggestions will appear shortly.",
+    });
+  }
+
+  async function uploadOne(item: UploadItem) {
+    const file = filesRef.current.get(item.key);
+    if (!file) {
+      patchUpload(item.key, { status: "error", error: "File missing — please upload again." });
+      return;
+    }
+    const controller = new AbortController();
+    patchUpload(item.key, { status: "uploading", progress: 0, controller });
+    const fd = new FormData();
+    fd.append("file", file);
+    try {
+      const { data } = await api.post(
         `/projects/${projectId}/drawings/upload?category=${category}&discipline=${category}`,
         fd,
-        { headers: { "Content-Type": "multipart/form-data" } }
+        {
+          headers: { "Content-Type": "multipart/form-data" },
+          signal: controller.signal,
+          onUploadProgress: (e) => {
+            if (e.total) {
+              patchUpload(item.key, {
+                progress: Math.min(100, Math.round((e.loaded / e.total) * 100)),
+              });
+            }
+          },
+        }
       );
+      const drawingId = data?.drawing?.id as string | undefined;
+      patchUpload(item.key, { progress: 100, drawingId });
+      await load();
+      if (item.ext === "dwg" || !drawingId) {
+        // DWG: no server processing phase — ready for the viewer immediately.
+        patchUpload(item.key, { status: "done", detail: "Ready — parsed in your browser when opened" });
+      } else {
+        patchUpload(item.key, { status: "processing", detail: "Processing drawing data…" });
+        void pollProcessing(item.key, drawingId);
+      }
+    } catch (err: any) {
+      if (controller.signal.aborted || err?.code === "ERR_CANCELED") {
+        patchUpload(item.key, { status: "cancelled" });
+      } else {
+        patchUpload(item.key, {
+          status: "error",
+          error: getApiErrorMessage(err, "Upload failed. Please try again."),
+        });
+      }
+    } finally {
+      filesRef.current.delete(item.key);
     }
-    await load();
-    setUploading(false);
-  }, [projectId, category]);
+  }
+
+  async function runQueue() {
+    if (runnerActiveRef.current) return;
+    runnerActiveRef.current = true;
+    try {
+      for (;;) {
+        const next = uploadsRef.current.find((u) => u.status === "queued");
+        if (!next) break;
+        await uploadOne(next);
+      }
+    } finally {
+      runnerActiveRef.current = false;
+    }
+  }
+
+  function cancelUpload(key: string) {
+    const it = uploadsRef.current.find((u) => u.key === key);
+    if (!it) return;
+    if (it.status === "queued") patchUpload(key, { status: "cancelled" });
+    else if (it.status === "uploading") it.controller?.abort();
+    else if (it.status === "processing") {
+      patchUpload(key, {
+        status: "cancelled",
+        detail: "Stopped watching — processing continues on the server.",
+      });
+    }
+  }
+
+  function removeUpload(key: string) {
+    setUploads((prev) => {
+      const next = prev.filter((u) => u.key !== key);
+      uploadsRef.current = next;
+      return next;
+    });
+    filesRef.current.delete(key);
+  }
+
+  function viewUpload(item: UploadItem) {
+    if (!item.drawingId) return;
+    if (item.ext === "dwg") {
+      setDwgEverOpen(true);
+      setDwgTarget({ drawingId: item.drawingId, drawingName: item.name });
+    } else if (item.ext === "dxf") {
+      setCadViewer({ drawingId: item.drawingId, drawingName: item.name });
+    } else {
+      handleOpen({ id: item.drawingId, filename: item.name } as Drawing);
+    }
+  }
+
+  const onDrop = useCallback(async (files: File[]) => {
+    const newItems: UploadItem[] = [];
+    for (const file of files) {
+      const dupExisting = drawings.some(
+        (d) => d.filename.toLowerCase() === file.name.toLowerCase()
+      );
+      const dupQueue = uploadsRef.current.some(
+        (u) =>
+          u.name.toLowerCase() === file.name.toLowerCase() &&
+          (u.status === "queued" || u.status === "uploading")
+      );
+      if (
+        (dupExisting || dupQueue) &&
+        !confirm(
+          `"${file.name}" ${dupQueue ? "is already uploading in this session" : "already exists in this project"}. Upload another copy anyway?`
+        )
+      ) {
+        continue;
+      }
+      const key = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      filesRef.current.set(key, file);
+      newItems.push({
+        key,
+        name: file.name,
+        sizeMb: file.size / (1024 * 1024),
+        ext: file.name.split(".").pop()?.toLowerCase() ?? "",
+        progress: 0,
+        status: "queued",
+      });
+    }
+    if (newItems.length === 0) return;
+    // New files queue behind any in-flight upload (wait-by-default);
+    // the current one can be cancelled from its row at any time.
+    const next = [...uploadsRef.current, ...newItems];
+    uploadsRef.current = next;
+    setUploads(next);
+    void runQueue();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectId, category, drawings]);
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
@@ -164,12 +359,91 @@ export default function DrawingsPage() {
               <p className="text-on-surface font-medium">
                 {isDragActive ? "Drop files here" : "Drag & drop PDF / DXF / DWG files, or click to browse"}
               </p>
-              <p className="text-on-surface-variant text-sm mt-1">Max 100MB per file · PDF, DXF supported (Beta)</p>
+              <p className="text-on-surface-variant text-sm mt-1">Max 100MB per file · PDF, DXF, DWG (Beta) — uploads queue in order and can be stopped anytime</p>
             </div>
-            {uploading && (
-              <p className="text-sm text-accent animate-pulse flex items-center gap-2">
-                <Upload size={14} /> Uploading and processing (Beta)…
-              </p>
+            {uploads.length > 0 && (
+              <div className="space-y-2">
+                {hasActiveUpload && (
+                  <div className="flex items-center gap-2 text-sm text-on-surface-variant">
+                    <Upload size={14} className="animate-pulse" />
+                    <span>Upload in progress — leaving this tab will ask first. You can also just let it finish in the background.</span>
+                    <button
+                      onClick={() => uploads.forEach((u) => cancelUpload(u.key))}
+                      className="btn-ghost py-0.5 px-2 text-error text-xs"
+                    >
+                      Stop all
+                    </button>
+                  </div>
+                )}
+                {uploads.map((u) => (
+                  <div key={u.key} className="border border-outline-variant rounded-lg px-3 py-2 space-y-1.5">
+                    <div className="flex items-center gap-2 text-sm">
+                      {u.status === "done" && <CheckCircle2 size={15} className="text-green-600 shrink-0" />}
+                      <span className="font-medium truncate">{u.name}</span>
+                      <span className="text-on-surface-variant text-xs shrink-0">{u.sizeMb.toFixed(1)} MB</span>
+                      <span className="ml-auto text-xs shrink-0 flex items-center gap-2">
+                        {u.status === "queued" && <span className="text-on-surface-variant">Queued</span>}
+                        {u.status === "uploading" && (
+                          <span className="text-accent">Uploading… {u.progress}%</span>
+                        )}
+                        {u.status === "processing" && (
+                          <span className="text-accent animate-pulse">Processing data…</span>
+                        )}
+                        {u.status === "done" && <span className="text-green-700">{u.detail ?? "Done"}</span>}
+                        {u.status === "cancelled" && (
+                          <span className="text-on-surface-variant">{u.detail ?? "Cancelled"}</span>
+                        )}
+                        {(u.status === "queued" || u.status === "uploading" || u.status === "processing") && (
+                          <button
+                            onClick={() => cancelUpload(u.key)}
+                            className="btn-ghost py-0.5 px-2 text-error text-xs flex items-center gap-1"
+                            aria-label={`Stop ${u.name}`}
+                          >
+                            <X size={12} /> Stop
+                          </button>
+                        )}
+                        {u.status === "done" && u.drawingId && (
+                          <>
+                            <button
+                              onClick={() => viewUpload(u)}
+                              className="btn-ghost py-0.5 px-2 text-primary text-xs font-medium"
+                            >
+                              View in CAD
+                            </button>
+                            <button
+                              onClick={() => removeUpload(u.key)}
+                              className="btn-ghost py-0.5 px-1.5 text-on-surface-variant"
+                              aria-label="Dismiss"
+                            >
+                              <X size={13} />
+                            </button>
+                          </>
+                        )}
+                        {(u.status === "error" || u.status === "cancelled") && (
+                          <button
+                            onClick={() => removeUpload(u.key)}
+                            className="btn-ghost py-0.5 px-1.5 text-on-surface-variant"
+                            aria-label="Dismiss"
+                          >
+                            <X size={13} />
+                          </button>
+                        )}
+                      </span>
+                    </div>
+                    {(u.status === "uploading" || u.status === "queued") && (
+                      <div className="h-1.5 rounded bg-outline-variant/40 overflow-hidden">
+                        <div
+                          className="h-full bg-accent transition-[width] duration-200"
+                          style={{ width: `${u.status === "queued" ? 2 : u.progress}%` }}
+                        />
+                      </div>
+                    )}
+                    {u.status === "error" && (
+                      <p className="text-xs text-error">{u.error}</p>
+                    )}
+                  </div>
+                ))}
+              </div>
             )}
           </div>
 

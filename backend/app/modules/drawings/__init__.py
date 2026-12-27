@@ -311,7 +311,7 @@ async def get_drawing_viewer_svg(project_id: UUID, drawing_id: UUID, user: User 
 @router.get("/projects/{project_id}/drawings/{drawing_id}/analysis-status")
 async def get_analysis_status(project_id: UUID, drawing_id: UUID, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     await _get_project(project_id, user, db)
-    result = await db.execute(select(DXFAnalysisJob).where(DXFAnalysisJob.drawing_id == drawing_id).order_by(DXFAnalysisJob.created_at.desc()))
+    result = await db.execute(select(DXFAnalysisJob).where(DXFAnalysisJob.drawing_id == drawing_id).order_by(DXFAnalysisJob.created_at.desc()).limit(1))
     job = result.scalar_one_or_none()
     if not job: return {"status": "NOT_STARTED"}
     return {
