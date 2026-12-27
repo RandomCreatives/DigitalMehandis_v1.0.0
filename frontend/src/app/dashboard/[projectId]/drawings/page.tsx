@@ -5,7 +5,7 @@ import { useDropzone } from "react-dropzone";
 import { useProjectStore } from "@/store/projectStore";
 import { api } from "@/lib/api";
 import type { Drawing, DrawingCategory } from "@/types";
-import { Upload, Trash2, FileText, Maximize2, Eye } from "lucide-react";
+import { Upload, Trash2, FileText, Maximize2, Eye, Boxes } from "lucide-react";
 import dynamic from "next/dynamic";
 
 // Dynamically import MeasurementCanvas to avoid SSR issues with Fabric.js / PDF.js
@@ -17,6 +17,13 @@ const MeasurementCanvas = dynamic(
 // In-Browser CAD 1.0 viewer (SVG from stored DXF entities)
 const CadViewer = dynamic(
   () => import("@/components/CadViewer"),
+  { ssr: false }
+);
+
+// MLightCAD minimal-core DWG viewer (prototype, KB-W16): parses DWG in-browser.
+// Stays mounted after first open (DocManager singleton binds to its container).
+const MlightCadViewer = dynamic(
+  () => import("@/components/MlightCadViewer"),
   { ssr: false }
 );
 
@@ -36,6 +43,8 @@ export default function DrawingsPage() {
   const [category, setCategory] = useState<DrawingCategory>("ARCHITECTURAL");
   const [viewer, setViewer] = useState<ViewerState | null>(null);
   const [cadViewer, setCadViewer] = useState<{ drawingId: string; drawingName: string } | null>(null);
+  const [dwgTarget, setDwgTarget] = useState<{ drawingId: string; drawingName: string } | null>(null);
+  const [dwgEverOpen, setDwgEverOpen] = useState(false);
   const [openingId, setOpeningId] = useState<string | null>(null);
 
   useEffect(() => { fetchProject(projectId); }, [projectId, fetchProject]);
@@ -63,7 +72,7 @@ export default function DrawingsPage() {
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
-    accept: { "application/pdf": [".pdf"], "image/vnd.dxf": [".dxf"] },
+    accept: { "application/pdf": [".pdf"], "image/vnd.dxf": [".dxf"], "application/octet-stream": [".dwg"] },
   });
 
   async function handleDelete(id: string) {
@@ -118,6 +127,15 @@ export default function DrawingsPage() {
         />
       )}
 
+      {/* MLightCAD minimal DWG viewer (prototype, KB-W16) */}
+      {dwgEverOpen && (
+        <MlightCadViewer
+          projectId={projectId}
+          target={dwgTarget}
+          onClose={() => setDwgTarget(null)}
+        />
+      )}
+
       <div className="flex flex-col h-full">
         <div className="flex-1 p-6 space-y-5 overflow-auto">
           <h2 className="text-title-sm text-on-surface">Drawings</h2>
@@ -144,7 +162,7 @@ export default function DrawingsPage() {
               <input {...getInputProps()} />
               <Upload size={32} className="mx-auto text-outline mb-3" />
               <p className="text-on-surface font-medium">
-                {isDragActive ? "Drop files here" : "Drag & drop PDF/DXF files, or click to browse"}
+                {isDragActive ? "Drop files here" : "Drag & drop PDF / DXF / DWG files, or click to browse"}
               </p>
               <p className="text-on-surface-variant text-sm mt-1">Max 100MB per file · PDF, DXF supported (Beta)</p>
             </div>
@@ -209,6 +227,19 @@ export default function DrawingsPage() {
                             >
                               <Eye size={14} />
                               CAD 1.0
+                            </button>
+                          )}
+                          {d.filename.toLowerCase().endsWith(".dwg") && (
+                            <button
+                              onClick={() => {
+                                setDwgEverOpen(true);
+                                setDwgTarget({ drawingId: d.id, drawingName: d.filename });
+                              }}
+                              className="btn-ghost py-1 px-2 flex items-center gap-1 text-sky-600 disabled:opacity-50"
+                              aria-label="Open in DWG viewer (MLightCAD prototype)"
+                            >
+                              <Boxes size={14} />
+                              DWG Viewer
                             </button>
                           )}
                           <button

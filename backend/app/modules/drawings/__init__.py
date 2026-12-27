@@ -43,7 +43,13 @@ async def _get_drawing(drawing_id: UUID, project_id: UUID, db: AsyncSession) -> 
         raise HTTPException(status_code=404, detail="Drawing not found")
     return drawing
 
-async def process_drawing_task(project_id: UUID, drawing_id: UUID, file_path: str, discipline: str, is_dxf: bool):
+async def process_drawing_task(project_id: UUID, drawing_id: UUID, file_path: str, discipline: str, is_dxf: bool, is_dwg: bool = False):
+    if is_dwg:
+        # DWG is stored only for now: the MLightCAD prototype viewer parses
+        # it in the browser (KB-W16). Server-side entity extraction for DWG
+        # awaits the converter-worker spike (KB-W10/W17/W19).
+        print(f"DWG stored without server extraction: drawing {drawing_id}")
+        return
     async with get_session_local()() as db:
         try:
             await ExtractionService.extract_from_drawing(
@@ -70,6 +76,7 @@ async def upload_drawing(
     project = await _get_project(project_id, user, db)
     filename = (file.filename or "").lower()
     is_dxf = filename.endswith(".dxf")
+    is_dwg = filename.endswith(".dwg")
 
     meta = await save_upload(file, str(project_id))
     drawing = Drawing(
@@ -90,12 +97,14 @@ async def upload_drawing(
         drawing.id,
         meta["file_path"],
         discipline,
-        is_dxf
+        is_dxf,
+        is_dwg
     )
 
     return {
         "drawing": DrawingOut.model_validate(drawing),
         "is_dxf": is_dxf,
+        "is_dwg": is_dwg,
         "message": "Drawing uploaded and analysis started in background (Beta).",
     }
 
