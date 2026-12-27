@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime, timezone
 from sqlalchemy import (
     String, Boolean, Integer, Numeric, Text, ForeignKey,
-    DateTime, CheckConstraint
+    DateTime, CheckConstraint, LargeBinary
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
@@ -84,6 +84,10 @@ class Drawing(Base):
     project_id: Mapped[uuid.UUID] = mapped_column(GUID(), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False)
     filename: Mapped[str] = mapped_column(String(255), nullable=False)
     file_path: Mapped[str] = mapped_column(String(500), nullable=False)
+    # Durable bytes: serverless filesystems are ephemeral/read-only outside
+    # /tmp, so the uploaded file itself lives here (disk is best-effort cache).
+    # Migrate to object storage (Supabase Storage) when volume grows.
+    file_content: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
     file_size_mb: Mapped[float | None] = mapped_column(Numeric(10, 2))
     category: Mapped[str | None] = mapped_column(String(50))
     page_count: Mapped[int | None] = mapped_column(Integer)
