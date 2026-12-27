@@ -1,10 +1,13 @@
 """
 Drawings API — updated for Phase 3 CAD automation.
 """
+import tempfile
+from pathlib import Path
 from uuid import UUID
 from datetime import datetime, timezone
 from typing import Dict, List
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status, BackgroundTasks
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status, BackgroundTasks
+from starlette.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
@@ -43,6 +46,20 @@ async def _get_drawing(drawing_id: UUID, project_id: UUID, db: AsyncSession) -> 
         raise HTTPException(status_code=404, detail="Drawing not found")
     return drawing
 
+def _materialize_drawing_file(drawing: Drawing) -> str | None:
+    """Return a readable local path for a drawing, restoring DB bytes to
+    /tmp when the original disk path is gone (serverless ephemeral FS)."""
+    if drawing.file_path and Path(drawing.file_path).exists():
+        return drawing.file_path
+    if drawing.file_content:
+        ext = Path(drawing.filename or "").suffix.lower() or ".bin"
+        tmp_dir = Path(tempfile.gettempdir()) / "dm-uploads"
+        tmp_dir.mkdir(parents=True, exist_ok=True)
+        path = tmp_dir / f"{drawing.id}{ext}"
+        path.write_bytes(drawing.file_content)
+        return str(path)
+    return None
+
 async def process_drawing_task(project_id: UUID, drawing_id: UUID, file_path: str, discipline: str, is_dxf: bool, is_dwg: bool = False):
     if is_dwg:
         # DWG is stored only for now: the MLightCAD prototype viewer parses
@@ -52,10 +69,16 @@ async def process_drawing_task(project_id: UUID, drawing_id: UUID, file_path: st
         return
     async with get_session_local()() as db:
         try:
+            effective_path = file_path
+            stored = await db.get(Drawing, drawing_id)
+            if stored is not None:
+                materialized = _materialize_drawing_file(stored)
+                if materialized:
+                    effective_path = materialized
             await ExtractionService.extract_from_drawing(
                 project_id=project_id,
                 drawing_id=drawing_id,
-                file_path=file_path,
+                file_path=effective_path,
                 discipline=discipline,
                 is_dxf=is_dxf,
                 db=db
@@ -86,6 +109,7 @@ async def upload_drawing(
         file_size_mb=meta["file_size_mb"],
         category=category.upper(),
         page_count=meta.get("page_count", 1),
+        file_content=meta.get("content"),
     )
     db.add(drawing)
     await db.commit()
@@ -283,7 +307,10 @@ async def get_canvas_data(project_id: UUID, drawing_id: UUID, user: User = Depen
     drawing = await _get_drawing(drawing_id, project_id, db)
 
     if drawing.filename.lower().endswith(".dxf"):
-        extractor = ExtractionService.get_extractor(drawing.file_path)
+        local_path = _materialize_drawing_file(drawing)
+        if not local_path:
+            raise HTTPException(status_code=404, detail="Drawing file bytes are not available — please re-upload the file.")
+        extractor = ExtractionService.get_extractor(local_path)
         return extractor.to_canvas_json()
     else:
         return {"type": "PDF"}
@@ -307,6 +334,32 @@ async def get_drawing_viewer_svg(project_id: UUID, drawing_id: UUID, user: User 
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
     return {"svg": svg, "meta": meta}
+
+@router.get("/projects/{project_id}/drawings/{drawing_id}/file")
+async def get_drawing_file(
+    project_id: UUID,
+    drawing_id: UUID,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Serve the stored drawing bytes (viewers fetch this blob).
+
+    Disk first (best-effort cache), DB bytes otherwise — uploads survive
+    serverless/ephemeral filesystems because the bytes live on the row.
+    """
+    await _get_project(project_id, user, db)
+    drawing = await _get_drawing(drawing_id, project_id, db)
+    ext = Path(drawing.filename or "").suffix.lower()
+    media_type = {".pdf": "application/pdf", ".dxf": "image/vnd.dxf", ".dwg": "application/octet-stream"}.get(ext, "application/octet-stream")
+    if drawing.file_path and Path(drawing.file_path).exists():
+        return FileResponse(drawing.file_path, media_type=media_type, filename=drawing.filename)
+    if drawing.file_content:
+        return Response(
+            content=drawing.file_content,
+            media_type=media_type,
+            headers={"Content-Disposition": f'inline; filename="{drawing.filename}"'},
+        )
+    raise HTTPException(status_code=404, detail="Drawing file bytes are not available — please re-upload the file.")
 
 @router.get("/projects/{project_id}/drawings/{drawing_id}/analysis-status")
 async def get_analysis_status(project_id: UUID, drawing_id: UUID, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
