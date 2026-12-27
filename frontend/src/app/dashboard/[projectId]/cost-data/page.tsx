@@ -36,6 +36,8 @@ interface EditionItem {
   description: string;
   unit: string;
   rate_per_unit: number;
+  /** Optional section/sub-heading lines to render before this item. */
+  heading_before?: string;
 }
 
 interface EditionFile {
@@ -92,6 +94,19 @@ async function loadEditionGroups(file: string): Promise<TaskGroup[]> {
       const key = sectionKey(row.item_code);
       const title = key === "other" ? "OTHER — VERIFY" : SECTION_TITLES[key];
       const list = bySection.get(key) ?? [];
+      if (row.heading_before) {
+        row.heading_before.split("\n").forEach((line, hi) => {
+          list.push({
+            id: `${file}:heading:${row.item_code}:${hi}`,
+            item_no: null,
+            description: line,
+            unit: null,
+            cost: null,
+            section: title,
+            is_header: true,
+          });
+        });
+      }
       list.push({
         id: `${file}:${row.item_code}:${idx}`,
         item_no: row.item_code,
@@ -105,10 +120,18 @@ async function loadEditionGroups(file: string): Promise<TaskGroup[]> {
     });
     return [...bySection.entries()]
       .sort(([a], [b]) => (a === "other" ? 1 : b === "other" ? -1 : Number(a) - Number(b)))
-      .map(([key, items]) => ({
-        name: key === "other" ? "Other — verify against book" : `§${key} · ${SECTION_TITLES[key]}`,
-        items: items.sort((x, y) => compareItemCode(x.item_no ?? "", y.item_no ?? "")),
-      }));
+      .map(([key, items]) => {
+        // Sort data items by item number, but keep heading rows pinned
+        // immediately before the item they belong to.
+        const sortedData = items
+          .filter((i) => !i.is_header)
+          .sort((x, y) => compareItemCode(x.item_no ?? "", y.item_no ?? ""));
+        const byId = new Map(sortedData.map((i) => [i.id, i]));
+        return {
+          name: key === "other" ? "Other — verify against book" : `§${key} · ${SECTION_TITLES[key]}`,
+          items: items.map((i) => (i.is_header ? i : byId.get(i.id) ?? i)),
+        };
+      });
   } catch {
     return [];
   }
