@@ -8,7 +8,8 @@
       "item_code": "1.1.1",
       "description": "Demolishing the lamera wall",
       "unit": "m²",
-      "rate_per_unit": 176.83
+      "rate_per_unit": 176.83,
+      "heading_before": "1. Demolition\n1.1 Load and cart away all demolishing and dismantling material to an appropriate tip. (Manually)"
     },
     {
       "item_code": "1.1.2",
@@ -36,37 +37,37 @@
     },
     {
       "item_code": "1.1.6",
-      "description": "Demolishingof7x5cm zigbapurline",
+      "description": "Demolishing of7x5cm zigba purline",
       "unit": "m",
       "rate_per_unit": 26.53
     },
     {
       "item_code": "1.1.7",
-      "description": "Demolishing of eucalyptus upper&lower chords",
+      "description": "Demolishing of eucalyptus upper & lower chords",
       "unit": "m",
       "rate_per_unit": 81.87
     },
     {
       "item_code": "1.1.8",
-      "description": "Dimolish RHS purline",
+      "description": "Demolishing RHS purline",
       "unit": "m",
       "rate_per_unit": 44.21
     },
     {
       "item_code": "1.1.9",
-      "description": "Dimolishing the RHS truss",
+      "description": "Demolishing the RHS truss",
       "unit": "m",
       "rate_per_unit": 105.55
     },
     {
       "item_code": "1.1.10",
-      "description": "Desmantling Gutter",
+      "description": "Dismantling Gutter",
       "unit": "m",
       "rate_per_unit": 35.83
     },
     {
       "item_code": "1.1.11",
-      "description": "Desmantling down pipe",
+      "description": "Dismantling down pipe",
       "unit": "m",
       "rate_per_unit": 72.13
     },
@@ -78,7 +79,7 @@
     },
     {
       "item_code": "1.1.13",
-      "description": "Demolishing the tember ceiling",
+      "description": "Demolishing the timber ceiling",
       "unit": "m²",
       "rate_per_unit": 169.38
     },
@@ -90,31 +91,31 @@
     },
     {
       "item_code": "1.1.15",
-      "description": "Dismantle the metal doors from the wall",
+      "description": "Dismantling the metal doors from the wall",
       "unit": "m²",
       "rate_per_unit": 175.95
     },
     {
       "item_code": "1.1.16",
-      "description": "Dismantle the metal windows from the wall",
+      "description": "Dismantling the metal windows from the wall",
       "unit": "m²",
       "rate_per_unit": 158.36
     },
     {
       "item_code": "1.1.17",
-      "description": "Desmantling fascia board",
+      "description": "Dismantling fascia board",
       "unit": "m",
       "rate_per_unit": 49.06
     },
     {
       "item_code": "1.1.18",
-      "description": "Desmantling ridge & copping",
+      "description": "Dismantling ridge & copping",
       "unit": "m",
       "rate_per_unit": 71.67
     },
     {
       "item_code": "1.1.19",
-      "description": "Demolishing thePVC floor tile",
+      "description": "Demolishing the PVC floor tile",
       "unit": "m²",
       "rate_per_unit": 47.33
     },
@@ -126,25 +127,26 @@
     },
     {
       "item_code": "1.1.21",
-      "description": "Demolishing toiletWC,HW,turkish seat",
+      "description": "Demolishing toilet WC, HW, turkish seat",
       "unit": "pcs",
       "rate_per_unit": 216.88
     },
     {
       "item_code": "1.1.22",
-      "description": "Desmantling of wooden door & window",
+      "description": "Dismantling of wooden door & window",
       "unit": "m²",
       "rate_per_unit": 140.43
     },
     {
       "item_code": "1.2.1",
-      "description": "Masonary Structure (BGL)",
+      "description": "Masonry Structure (BGL)",
       "unit": "m³",
-      "rate_per_unit": 594.86
+      "rate_per_unit": 594.86,
+      "heading_before": "1.2 Demolishing work of different structures. N.B. price includes clearing the working area & dispose debris (inside construction site) as indicated by the supervisor"
     },
     {
       "item_code": "1.2.2",
-      "description": "Masonary Structure (AGL)",
+      "description": "Masonry Structure (AGL)",
       "unit": "m³",
       "rate_per_unit": 793.14
     },
@@ -162,21 +164,27 @@
     },
     {
       "item_code": "1.2.5",
-      "description": "10cm thickHCBStructure",
+      "description": "10cm thick HCB Structure",
       "unit": "m²",
       "rate_per_unit": 56.41
     },
     {
       "item_code": "1.2.6",
-      "description": "15cmthickHCBStructure",
+      "description": "15cm thick HCB Structure",
       "unit": "m²",
       "rate_per_unit": 75.38
     },
     {
       "item_code": "1.2.7",
-      "description": "20cm thickHCBStructure",
+      "description": "20cm thick HCB Structure",
       "unit": "m²",
       "rate_per_unit": 105.53
+    },
+    {
+      "item_code": "1.2.8",
+      "description": "Terrazzo floor",
+      "unit": "m²",
+      "rate_per_unit": 117.26
     },
     {
       "item_code": "1.2.9",
@@ -186,19 +194,19 @@
     },
     {
       "item_code": "1.2.10",
-      "description": "8cm thickMass concretefloor",
+      "description": "8cm thick Mass concrete floor",
       "unit": "m²",
       "rate_per_unit": 35.18
     },
     {
       "item_code": "1.2.11",
-      "description": "30x120x3cm thickmarbletread",
+      "description": "30x120x3cm thick marble tread",
       "unit": "pcs",
       "rate_per_unit": 233.75
     },
     {
       "item_code": "1.2.12",
-      "description": "15x120x3cm thickmarbleriser",
+      "description": "15x120x3cm thick marble riser",
       "unit": "pcs",
       "rate_per_unit": 175.31
     },
@@ -224,11 +232,12 @@
       "item_code": "1.2.16",
       "description": "Concrete Structures",
       "unit": "m³",
-      "rate_per_unit": 3313.14
+      "rate_per_unit": 3313.14,
+      "heading_before": "(From 1st - 3rd Floor)"
     },
     {
       "item_code": "1.2.17",
-      "description": "10cm thickHCBStructure",
+      "description": "10cm thick HCB Structure",
       "unit": "m²",
       "rate_per_unit": 79.96
     },
@@ -240,7 +249,7 @@
     },
     {
       "item_code": "1.2.19",
-      "description": "20cmthickHCBStructure",
+      "description": "20cm thick HCB Structure",
       "unit": "m²",
       "rate_per_unit": 143.93
     },
@@ -252,19 +261,19 @@
     },
     {
       "item_code": "1.2.21",
-      "description": "Cementscreedfloor",
+      "description": "Cement screed floor",
       "unit": "m²",
       "rate_per_unit": 34.54
     },
     {
       "item_code": "1.2.22",
-      "description": "30x120x3cmthickmarbletread",
+      "description": "30x120x3cm thick marble tread",
       "unit": "m²",
       "rate_per_unit": 288.15
     },
     {
       "item_code": "1.2.23",
-      "description": "15x120x3cmthickmarbleriser",
+      "description": "15x120x3cm thick marble riser",
       "unit": "m²",
       "rate_per_unit": 216.11
     },
@@ -290,11 +299,12 @@
       "item_code": "1.2.27",
       "description": "Concrete Structures",
       "unit": "m³",
-      "rate_per_unit": 4129.14
+      "rate_per_unit": 4129.14,
+      "heading_before": "(From 4th - 7th Floor)"
     },
     {
       "item_code": "1.2.28",
-      "description": "10cm thickHCBStructure",
+      "description": "10cm thick HCB Structure",
       "unit": "m²",
       "rate_per_unit": 82.69
     },
@@ -306,7 +316,7 @@
     },
     {
       "item_code": "1.2.30",
-      "description": "20cm thickHCB Structure",
+      "description": "20cm thick HCB Structure",
       "unit": "m²",
       "rate_per_unit": 148.85
     },
@@ -324,7 +334,7 @@
     },
     {
       "item_code": "1.2.33",
-      "description": "30x120x3cmthickmarbletread",
+      "description": "30x120x3cm thick marble tread",
       "unit": "m²",
       "rate_per_unit": 332.95
     },
@@ -356,7 +366,8 @@
       "item_code": "1.2.38",
       "description": "Concrete Structures",
       "unit": "m³",
-      "rate_per_unit": 4945.14
+      "rate_per_unit": 4945.14,
+      "heading_before": "(From 8th - 12th Floor)"
     },
     {
       "item_code": "1.2.39",
@@ -366,7 +377,7 @@
     },
     {
       "item_code": "1.2.40",
-      "description": "15cm thickHCB Structure",
+      "description": "15cm thick HCB Structure",
       "unit": "m²",
       "rate_per_unit": 129.63
     },
@@ -384,19 +395,19 @@
     },
     {
       "item_code": "1.2.43",
-      "description": "Cementscreedfloor",
+      "description": "Cement screed floor",
       "unit": "m²",
       "rate_per_unit": 45.37
     },
     {
       "item_code": "1.2.44",
-      "description": "30x120x3cmthickmarbletread",
+      "description": "30x120x3cm thick marble tread",
       "unit": "m²",
       "rate_per_unit": 387.35
     },
     {
       "item_code": "1.2.45",
-      "description": "15x120x3cmthickmarbleriser",
+      "description": "15x120x3cm thick marble riser",
       "unit": "pcs",
       "rate_per_unit": 290.51
     },
@@ -414,7 +425,7 @@
     },
     {
       "item_code": "1.2.48",
-      "description": "Demolishing the ceramic floor tile (6 & 8mm'thick)",
+      "description": "Demolishing the ceramic floor tile (6 & 8mm thick)",
       "unit": "m²",
       "rate_per_unit": 254.31
     },
@@ -422,7 +433,8 @@
       "item_code": "1.2.49",
       "description": "Concrete Structures",
       "unit": "m³",
-      "rate_per_unit": 5761.14
+      "rate_per_unit": 5761.14,
+      "heading_before": "(From 13th - 20th Floor)"
     },
     {
       "item_code": "1.2.50",
@@ -432,13 +444,13 @@
     },
     {
       "item_code": "1.2.51",
-      "description": "15cmthickHCBStructure",
+      "description": "15cm thick HCB Structure",
       "unit": "m²",
       "rate_per_unit": 152.95
     },
     {
       "item_code": "1.2.52",
-      "description": "20cm thickHCBStructure",
+      "description": "20cm thick HCB Structure",
       "unit": "m²",
       "rate_per_unit": 214.13
     },
@@ -456,13 +468,13 @@
     },
     {
       "item_code": "1.2.55",
-      "description": "30x120x3cmthickmarbletread",
+      "description": "30x120x3cm thick marble tread",
       "unit": "m²",
       "rate_per_unit": 441.75
     },
     {
       "item_code": "1.2.56",
-      "description": "15x120x3cmthickmarbleriser",
+      "description": "15x120x3cm thick marble riser",
       "unit": "pcs",
       "rate_per_unit": 331.31
     },
@@ -477,6 +489,12 @@
       "description": "Demolishing the ceramic wall tile",
       "unit": "m²",
       "rate_per_unit": 262.32
+    },
+    {
+      "item_code": "1.2.59",
+      "description": "Demolishing the ceramic floor tile (6 and 8mm thick)",
+      "unit": "m²",
+      "rate_per_unit": 295.11
     },
     {
       "item_code": "2.1.1",
@@ -921,12 +939,6 @@
       "description": "1st IT.NO DESCRIPTION Quarter UNIT (Direct cost Only) h Supply&Apply 4mm thick approvedqualitywaterproof membrane 1,464.53 i Supply & Apply ACRYLIC approved quality water proof. 1,257.97 j 10mm thick stayroroam expansion joint between ground floor slab&beam",
       "unit": "m",
       "rate_per_unit": 250.08
-    },
-    {
-      "item_code": "1",
-      "description": "GRPWaterTankerwithallfittingaccessories",
-      "unit": "m³",
-      "rate_per_unit": 80000.0
     },
     {
       "item_code": "4.1.1",
