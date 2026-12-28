@@ -2,6 +2,7 @@
 Drawings API — updated for Phase 3 CAD automation.
 """
 import tempfile
+import uuid
 from pathlib import Path
 from uuid import UUID
 from datetime import datetime, timezone
@@ -12,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
 from app.db.session import get_db, get_session_local
-from app.db.models import Drawing, Project, User
+from app.db.models import Drawing, Project, User, DrawingUploadChunk
 from app.db.models_phase2 import BOQItem
 from app.db.models_phase3 import (
     DXFLayer, DXFBlock, DXFAnalysisJob, LayerMapping, BlockMapping,
@@ -23,12 +24,15 @@ from app.schemas.drawing import (
     DXFBlockUpdate, ConversionRequest, QuantitySuggestionOut, QuantitySuggestionReview
 )
 from app.dependencies import get_current_user
-from app.utils.file_handler import save_upload, delete_file
+from app.core.config import get_settings
+from app.utils.file_handler import save_upload, delete_file, _count_pdf_pages
 from app.utils.dxf_svg import build_dxf_svg
 from app.services.extraction_service import ExtractionService
 from app.services.conversion_service import ConversionService
 from app.services.bbs_extraction_service import BBSExtractionService
 from app.services.revision_service import RevisionService
+
+settings = get_settings()
 
 router = APIRouter(tags=["drawings"])
 
@@ -131,6 +135,147 @@ async def upload_drawing(
         "is_dwg": is_dwg,
         "message": "Drawing uploaded and analysis started in background (Beta).",
     }
+
+@router.post("/projects/{project_id}/drawings/upload-chunk", status_code=status.HTTP_201_CREATED)
+async def upload_drawing_chunk(
+    project_id: UUID,
+    session_id: str = Query(..., min_length=8),
+    chunk_index: int = Query(..., ge=0),
+    file: UploadFile = File(...),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Receive one chunk of a multi-chunk drawing upload.
+
+    The browser splits large files (Vercel caps function request bodies
+    at 4.5 MB) and posts each piece here; `upload-complete` reassembles.
+    """
+    await _get_project(project_id, user, db)
+    content = await file.read()
+    if not content:
+        raise HTTPException(400, "Empty chunk")
+    db.add(DrawingUploadChunk(
+        project_id=project_id,
+        session_id=session_id,
+        chunk_index=chunk_index,
+        content=content,
+    ))
+    await db.commit()
+    return {"session_id": session_id, "chunk_index": chunk_index, "bytes": len(content)}
+
+
+@router.post("/projects/{project_id}/drawings/upload-complete", status_code=status.HTTP_201_CREATED)
+async def upload_drawing_complete(
+    project_id: UUID,
+    background_tasks: BackgroundTasks,
+    session_id: str = Query(""),
+    filename: str = Query(""),
+    category: str = Query(default="ARCHITECTURAL"),
+    discipline: str = Query(default="ARCHITECTURAL"),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Reassemble chunked upload into a Drawing and start analysis."""
+    await _get_project(project_id, user, db)
+    if not session_id or not filename:
+        raise HTTPException(400, "session_id and filename are required")
+
+    result = await db.execute(
+        select(DrawingUploadChunk)
+        .where(DrawingUploadChunk.project_id == project_id,
+               DrawingUploadChunk.session_id == session_id)
+        .order_by(DrawingUploadChunk.chunk_index)
+    )
+    chunks = result.scalars().all()
+    if not chunks:
+        raise HTTPException(400, "No chunks found for this session")
+
+    content = b"".join(c.content for c in chunks)
+    size_mb = len(content) / (1024 * 1024)
+    if size_mb > settings.MAX_UPLOAD_SIZE_MB:
+        # Drop the orphaned chunks so the session can be retried cleanly.
+        for c in chunks:
+            await db.delete(c)
+        await db.commit()
+        raise HTTPException(413, f"File exceeds {settings.MAX_UPLOAD_SIZE_MB}MB limit.")
+
+    name = filename.lower()
+    is_dxf = name.endswith(".dxf")
+    is_dwg = name.endswith(".dwg")
+    if not (is_dxf or is_dwg or name.endswith(".pdf")):
+        for c in chunks:
+            await db.delete(c)
+        await db.commit()
+        raise HTTPException(400, f"Unsupported file type: {name}. Supported: PDF, DXF, DWG.")
+
+    stored_path = ""
+    disk_dirs = [
+        Path(settings.UPLOAD_DIR) / str(project_id),
+        Path(tempfile.gettempdir()) / "dm-uploads" / str(project_id),
+    ]
+    for disk_dir in disk_dirs:
+        try:
+            disk_dir.mkdir(parents=True, exist_ok=True)
+            dest = disk_dir / f"{uuid.uuid4()}{Path(name).suffix.lower()}"
+            dest.write_bytes(content)
+            stored_path = str(dest)
+            break
+        except OSError:
+            continue
+
+    drawing = Drawing(
+        project_id=project_id,
+        filename=filename,
+        file_path=stored_path,
+        file_size_mb=round(size_mb, 2),
+        category=category.upper(),
+        file_content=content,
+        page_count=_count_pdf_pages(content) if name.endswith(".pdf") else 1,
+    )
+    db.add(drawing)
+    for c in chunks:
+        await db.delete(c)
+    await db.commit()
+    await db.refresh(drawing)
+
+    background_tasks.add_task(
+        process_drawing_task,
+        project_id,
+        drawing.id,
+        stored_path,
+        discipline,
+        is_dxf,
+        is_dwg,
+    )
+    return {
+        "drawing": DrawingOut.model_validate(drawing),
+        "is_dxf": is_dxf,
+        "is_dwg": is_dwg,
+        "message": "Drawing uploaded in chunks and analysis started in background (Beta).",
+    }
+
+
+@router.delete("/projects/{project_id}/drawings/upload-session/{session_id}")
+async def delete_upload_session(
+    project_id: UUID,
+    session_id: str,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Discard chunks of an interrupted multi-chunk upload."""
+    await _get_project(project_id, user, db)
+    result = await db.execute(
+        select(DrawingUploadChunk).where(
+            DrawingUploadChunk.project_id == project_id,
+            DrawingUploadChunk.session_id == session_id,
+        )
+    )
+    chunks = result.scalars().all()
+    for c in chunks:
+        await db.delete(c)
+    await db.commit()
+    return {"message": "Upload session discarded", "chunks_deleted": len(chunks)}
+
 
 @router.get("/projects/{project_id}/drawings", response_model=list[DrawingOut])
 async def list_drawings(project_id: UUID, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
