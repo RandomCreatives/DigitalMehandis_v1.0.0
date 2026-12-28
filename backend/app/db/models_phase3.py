@@ -110,6 +110,31 @@ class DXFAnalysisJob(Base):
     suggestions_generated: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
 
+
+class DrawingInventory(Base):
+    """Element census of a drawing: what kind it is (AR/ST) and what's on it.
+
+    Populated after DXF extraction/classification. Structural elements
+    (foundations, slabs, columns, beams, shear walls, stairs) are the
+    candidate input to the BBS; architectural elements (walls, windows,
+    doors, rooms) are the inputs to the areal takeoff tasks.
+    """
+    __tablename__ = "drawing_inventories"
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID(), primary_key=True, default=uuid.uuid4)
+    drawing_id: Mapped[uuid.UUID] = mapped_column(GUID(), ForeignKey("drawings.id", ondelete="CASCADE"), nullable=False)
+    discipline: Mapped[str | None] = mapped_column(String(20))  # ARCHITECTURAL|STRUCTURAL|MIXED|UNCLEAR
+    discipline_confidence: Mapped[float | None] = mapped_column(Float)
+    discipline_evidence_json: Mapped[dict | None] = mapped_column(json_type())
+    counts_json: Mapped[dict | None] = mapped_column(json_type())  # elem -> count
+    elements_json: Mapped[dict | None] = mapped_column(json_type())  # full per-element detail
+    levels_json: Mapped[dict | None] = mapped_column(json_type())  # detected level labels
+    totals_json: Mapped[dict | None] = mapped_column(json_type())  # layers/blocks/entities counts
+    status: Mapped[str] = mapped_column(String(20), default="COMPLETED")  # COMPLETED|NO_DXF_DATA|FAILED
+    detail: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
+
 class QuantitySuggestion(Base):
     __tablename__ = "quantity_suggestions"
 

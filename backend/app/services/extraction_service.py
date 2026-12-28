@@ -12,6 +12,7 @@ from app.utils.dxf_parser import DXFEntityExtractor
 from app.services.federation_engine import FederationEngine, Discipline
 from app.services.classification_service import ClassificationService
 from app.db.models_phase3 import DXFEntity, DXFLayer, DXFBlock, DXFAnalysisJob, QuantitySuggestion
+from app.db.models import Drawing
 
 logger = logging.getLogger(__name__)
 
@@ -91,6 +92,12 @@ class ExtractionService:
                 # Trigger Classification
                 await ClassificationService.classify_layers(drawing_id, project_id, db)
                 await ClassificationService.classify_blocks(drawing_id, project_id, db)
+
+                # Element inventory: which discipline + census of elements
+                from app.services.inventory_service import analyze_drawing, persist_inventory
+                stored = await db.get(Drawing, drawing_id)
+                inventory = await analyze_drawing(stored, db)
+                await persist_inventory(drawing_id, inventory, db)
 
                 canvas_json = extractor.to_canvas_json()
                 extracted_data = {"layers": layers_summary}

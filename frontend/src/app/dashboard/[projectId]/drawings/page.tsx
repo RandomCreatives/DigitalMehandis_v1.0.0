@@ -334,10 +334,43 @@ export default function DrawingsPage() {
   });
 
   const [pendingDelete, setPendingDelete] = useState<Drawing | null>(null);
+  // Element inventory: discipline + element census of the drawing
+  const [inventoryFor, setInventoryFor] = useState<Drawing | null>(null);
+  const [inventory, setInventory] = useState<any>(null);
+  const [inventoryLoading, setInventoryLoading] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   function handleDelete(drawing: Drawing) {
     setPendingDelete(drawing);
+  }
+
+  async function openInventory(drawing: Drawing) {
+    setInventoryFor(drawing);
+    setInventory(null);
+    setInventoryLoading(true);
+    try {
+      const { data } = await api.get(`/projects/${projectId}/drawings/${drawing.id}/inventory`);
+      setInventory(data);
+    } catch {
+      alert("Failed to load element inventory");
+    } finally {
+      setInventoryLoading(false);
+    }
+  }
+
+  async function reAnalyzeInventory() {
+    if (!inventoryFor) return;
+    setInventoryLoading(true);
+    try {
+      const { data } = await api.post(
+        `/projects/${projectId}/drawings/${inventoryFor.id}/inventory/analyze`
+      );
+      setInventory(data);
+    } catch {
+      alert("Failed to analyze drawing");
+    } finally {
+      setInventoryLoading(false);
+    }
   }
 
   async function confirmDelete() {
@@ -581,6 +614,14 @@ export default function DrawingsPage() {
                               CAD 1.0
                             </button>
                           )}
+                          <button
+                            onClick={() => openInventory(d)}
+                            className="btn-ghost py-1 px-2 flex items-center gap-1 text-sky-600"
+                            aria-label="Show element inventory"
+                          >
+                            <Boxes size={14} />
+                            Elements
+                          </button>
                           {d.filename.toLowerCase().endsWith(".dwg") && (
                             <button
                               onClick={() => {
@@ -611,6 +652,94 @@ export default function DrawingsPage() {
           )}
         </div>
       </div>
+
+      {/* Element inventory panel — what drawing is this + what's on it */}
+      {inventoryFor && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true">
+          <div className="card p-6 w-full max-w-2xl space-y-4 max-h-[85vh] overflow-auto">
+            <div className="flex items-start justify-between">
+              <div>
+                <h3 className="font-semibold text-on-surface flex items-center gap-2">
+                  <Boxes size={16} className="text-sky-600" /> Element Inventory
+                </h3>
+                <p className="text-sm text-on-surface-variant break-all">{inventoryFor.filename}</p>
+              </div>
+              <button onClick={() => { setInventoryFor(null); setInventory(null); }} className="btn-ghost p-1.5">
+                <X size={18} />
+              </button>
+            </div>
+
+            {inventoryLoading ? (
+              <div className="animate-pulse h-32 bg-surface-low rounded-xl" />
+            ) : inventory ? (
+              <>
+                <div className="flex items-center gap-3 flex-wrap">
+                  <span className={`chip ${inventory.discipline === "STRUCTURAL" ? "chip-blue" : inventory.discipline === "ARCHITECTURAL" ? "chip-green" : "chip-draft"}`}>
+                    {inventory.discipline ?? "UNKNOWN"}
+                  </span>
+                  {inventory.discipline_confidence != null && (
+                    <span className="text-xs text-on-surface-variant">
+                      confidence {Math.round(inventory.discipline_confidence * 100)}%
+                    </span>
+                  )}
+                  <button onClick={reAnalyzeInventory} className="btn-ghost text-xs py-1">
+                    Re-analyze
+                  </button>
+                </div>
+
+                {inventory.status === "NO_DXF_DATA" && (
+                  <p className="text-sm text-on-surface-variant">{inventory.detail}</p>
+                )}
+
+                {inventory.elements && Object.keys(inventory.elements).length > 0 && (
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Element</th>
+                        <th className="num">Count</th>
+                        <th>Method</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {Object.entries(inventory.elements).map(([name, info]: [string, any]) => (
+                        <tr key={name}>
+                          <td className="font-medium text-on-surface capitalize">
+                            {name.replace(/_/g, " ")}
+                          </td>
+                          <td className="num font-mono font-bold text-accent">
+                            {info.count || "—"}
+                          </td>
+                          <td className="text-xs text-on-surface-variant">
+                            {info.method === "none_detected" ? "not detected" : info.method}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+
+                {inventory.levels_detected && inventory.levels_detected.length > 0 && (
+                  <p className="text-xs text-on-surface-variant">
+                    Levels detected: {inventory.levels_detected.join(" · ")}
+                  </p>
+                )}
+
+                {inventory.totals && (
+                  <p className="text-xs text-on-surface-variant">
+                    {inventory.totals.layers ?? 0} layers · {inventory.totals.blocks ?? 0} blocks ·
+                    {inventory.totals.entities ?? 0} entities parsed
+                  </p>
+                )}
+
+                <p className="text-[11px] text-on-surface-variant/70">
+                  Candidate census for QS review — structural elements feed the BBS (Sub/Super);
+                  architectural elements feed the areal tasks. Not approved quantities.
+                </p>
+              </>
+            ) : null}
+          </div>
+        </div>
+      )}
 
       {/* Delete confirmation — proper Yes/No dialog (native confirm() is
           suppressed in some preview iframes, which made delete look dead) */}

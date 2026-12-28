@@ -91,6 +91,8 @@
     @apply inline-flex items-center px-2 py-0.5 rounded text-label-caps font-bold uppercase tracking-wide;
   }
   .chip-draft     { @apply bg-surface-highest text-on-surface-variant; }
+  .chip-blue      { @apply bg-sky-100 text-sky-800; }
+  .chip-green     { @apply bg-green-100 text-green-800; }
   .chip-approved  { @apply bg-green-100 text-green-800; }
   .chip-progress  { @apply bg-accent text-white; }
   .chip-revision  { @apply bg-error-container text-error; }
