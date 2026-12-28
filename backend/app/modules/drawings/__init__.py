@@ -1,13 +1,14 @@
 """
 Drawings API — updated for Phase 3 CAD automation.
 """
+import json
 import tempfile
 import uuid
 from pathlib import Path
 from uuid import UUID
 from datetime import datetime, timezone
 from typing import Dict, List
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status, BackgroundTasks
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile, status, BackgroundTasks
 from starlette.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
@@ -95,6 +96,7 @@ async def upload_drawing(
     project_id: UUID,
     background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
+    metadata: str | None = Form(default=None),
     category: str = Query(default="ARCHITECTURAL"),
     discipline: str = Query(default="ARCHITECTURAL"),
     user: User = Depends(get_current_user),
@@ -105,6 +107,8 @@ async def upload_drawing(
     is_dxf = filename.endswith(".dxf")
     is_dwg = filename.endswith(".dwg")
 
+    upload_meta = _parse_upload_metadata(metadata)
+
     meta = await save_upload(file, str(project_id))
     drawing = Drawing(
         project_id=project_id,
@@ -114,6 +118,7 @@ async def upload_drawing(
         category=category.upper(),
         page_count=meta.get("page_count", 1),
         file_content=meta.get("content"),
+        upload_metadata=upload_meta,
     )
     db.add(drawing)
     await db.commit()
@@ -135,6 +140,27 @@ async def upload_drawing(
         "is_dwg": is_dwg,
         "message": "Drawing uploaded and analysis started in background (Beta).",
     }
+
+
+def _parse_upload_metadata(raw: str | None) -> dict | None:
+    """Validate the Dev Concepts upload dialogue payload.
+
+    Unknown fields are dropped, malformed JSON is ignored with the metadata
+    left unset (the upload itself must not fail because of a bad dialogue).
+    """
+    if not raw:
+        return None
+    try:
+        data = json.loads(raw)
+    except (json.JSONDecodeError, TypeError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    allowed = {
+        "discipline", "sheet_subtype", "level", "geometry_rules",
+        "defaults", "layer_map",
+    }
+    return {k: v for k, v in data.items() if k in allowed}
 
 @router.post("/projects/{project_id}/drawings/upload-chunk", status_code=status.HTTP_201_CREATED)
 async def upload_drawing_chunk(
@@ -170,6 +196,7 @@ async def upload_drawing_complete(
     background_tasks: BackgroundTasks,
     session_id: str = Query(""),
     filename: str = Query(""),
+    metadata: str | None = Query(default=None),
     category: str = Query(default="ARCHITECTURAL"),
     discipline: str = Query(default="ARCHITECTURAL"),
     user: User = Depends(get_current_user),
@@ -179,6 +206,8 @@ async def upload_drawing_complete(
     await _get_project(project_id, user, db)
     if not session_id or not filename:
         raise HTTPException(400, "session_id and filename are required")
+
+    upload_meta = _parse_upload_metadata(metadata)
 
     result = await db.execute(
         select(DrawingUploadChunk)
@@ -230,6 +259,7 @@ async def upload_drawing_complete(
         file_size_mb=round(size_mb, 2),
         category=category.upper(),
         file_content=content,
+        upload_metadata=upload_meta,
         page_count=_count_pdf_pages(content) if name.endswith(".pdf") else 1,
     )
     db.add(drawing)
