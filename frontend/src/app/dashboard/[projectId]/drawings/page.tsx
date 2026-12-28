@@ -43,6 +43,13 @@ const CATEGORY_OPTIONS: { value: DrawingCategory; label: string; disabled: boole
   { value: "SANITARY", label: "SANITARY (not yet supported)", disabled: true },
 ];
 
+// Ordered upload wizard — the order is always Choose → Configure → Upload.
+const UPLOAD_STEPS: { id: "choose" | "configure" | "upload"; label: string }[] = [
+  { id: "choose", label: "Choose" },
+  { id: "configure", label: "Configure" },
+  { id: "upload", label: "Upload & Extract" },
+];
+
 // Platform function bodies are capped (Vercel: 4.5 MB). Files larger than
 // SINGLE_UPLOAD_MAX_MB go through the multi-chunk path in 1.5 MB pieces.
 const SINGLE_UPLOAD_MAX_MB = 3.5;
@@ -79,6 +86,14 @@ export default function DrawingsPage() {
   const filesRef = useRef<Map<string, File>>(new Map());
   const runnerActiveRef = useRef(false);
   const [category, setCategory] = useState<DrawingCategory>("ARCHITECTURAL");
+  // Ordered upload flow (wizard): 1) Choose AR/ST → 2) Configure the drawing
+  // (Dev Concepts dialogue) → 3) Upload the file and extract. A file dropped
+  // before configuration is done is held and uploads once configuration finishes,
+  // so the order is always choose → configure → upload.
+  const [step, setStep] = useState<"choose" | "configure" | "upload">("choose");
+  // Drawing parameters captured at the Configure step — attached to every file
+  // uploaded at the Upload step. Replaces the old pendingMetadata stash.
+  const [configuredMetadata, setConfiguredMetadata] = useState<Record<string, unknown> | null>(null);
   // Feedback for drops that the dropzone rejects (no file-type match) or that
   // onDrop filters out. Without this, a rejected drop is completely silent —
   // the user drags a file in and sees nothing happen.
@@ -313,30 +328,12 @@ export default function DrawingsPage() {
     }
   }
 
-  // Files held back while the Dev Concepts dialogue is answered (AR/ST only)
-  const pendingDialogFiles = useRef<File[]>([]);
+  // A file dropped before the drawing is configured is held here and uploads
+  // once the Configure step (Dev Concepts dialogue) is submitted.
+  const heldFile = useRef<File | null>(null);
 
-  const onDrop = useCallback(async (files: File[]) => {
-    setDropError(null);
-    // AR/ST uploads ask what the QS prepared first (Dev Concepts dialogue).
-    if (category === "ARCHITECTURAL" || category === "STRUCTURAL") {
-      const accepted = files.filter((f) => {
-        const name = f.name.toLowerCase();
-        return name.endsWith(".pdf") || name.endsWith(".dxf") || name.endsWith(".dwg");
-      });
-      if (accepted.length === 0) {
-        setDropError(
-          `"${files[0]?.name ?? "the file"}" is not a supported drawing type. Please drop a PDF, DXF, or DWG file.`
-        );
-        return;
-      }
-      pendingDialogFiles.current = [...pendingDialogFiles.current, ...accepted];
-      if (!dialogOpen) {
-        openDialogForFile(accepted[0]);
-      }
-      return;
-    }
-
+  // Queue files for upload (duplicate-aware), attaching optional metadata.
+  function enqueueFiles(files: File[], metadata?: Record<string, unknown>) {
     const newItems: UploadItem[] = [];
     for (const file of files) {
       const dupExisting = drawings.some(
@@ -364,6 +361,7 @@ export default function DrawingsPage() {
         ext: file.name.split(".").pop()?.toLowerCase() ?? "",
         progress: 0,
         status: "queued",
+        metadata,
       });
     }
     if (newItems.length === 0) return;
@@ -373,8 +371,39 @@ export default function DrawingsPage() {
     uploadsRef.current = next;
     setUploads(next);
     void runQueue();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [projectId, category, drawings]);
+  }
+
+  const onDrop = useCallback(
+    async (files: File[]) => {
+      setDropError(null);
+      const accepted = files.filter((f) => {
+        const name = f.name.toLowerCase();
+        return name.endsWith(".pdf") || name.endsWith(".dxf") || name.endsWith(".dwg");
+      });
+      if (accepted.length === 0) {
+        setDropError(
+          `"${files[0]?.name ?? "the file"}" is not a supported drawing type. Please drop a PDF, DXF, or DWG file.`
+        );
+        return;
+      }
+      // The upload happens only at step 3, after the drawing has been
+      // configured at step 2. If the user drops before that, hold the file
+      // and walk them to the Configure step.
+      if (step === "upload" && configuredMetadata) {
+        enqueueFiles(accepted, configuredMetadata);
+        return;
+      }
+      heldFile.current = accepted[0];
+      setDropError(
+        `Holding "${accepted[0].name}" — finish configuring your drawing parameters first, then it will upload automatically.`
+      );
+      if (step !== "configure") setStep("configure");
+      setDialogFile(null);
+      setDialogOpen(true);
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    },
+    [projectId, step, configuredMetadata, drawings]
+  );
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
@@ -395,12 +424,10 @@ export default function DrawingsPage() {
   });
 
   const [pendingDelete, setPendingDelete] = useState<Drawing | null>(null);
-  // Dev Concepts upload dialogue: ask what the QS prepared before uploading
+  // Dev Concepts upload dialogue (Configure step): ask what the QS prepared.
+  // The file itself is dropped at the Upload step, so no file here.
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogFile, setDialogFile] = useState<File | null>(null);
-  // Metadata captured from the dialogue before a file is dropped — applied
-  // to the next uploaded AR/ST drawing.
-  const [pendingMetadata, setPendingMetadata] = useState<Record<string, unknown> | null>(null);
   // Element inventory: discipline + element census of the drawing
   const [inventoryFor, setInventoryFor] = useState<Drawing | null>(null);
   const [inventory, setInventory] = useState<any>(null);
@@ -440,88 +467,30 @@ export default function DrawingsPage() {
     }
   }
 
-  // Dev Concepts dialogue submit: attach metadata to each held file and queue.
-  function submitUploadDialog(
-    metadata: UploadDialogPayload,
-    file: File | null
-  ) {
+  // Dev Concepts dialogue submit (Configure step → Upload step): capture the
+  // parameters, advance the wizard, and upload any file that was held back.
+  function submitUploadDialog(metadata: UploadDialogPayload) {
     const discipline =
       category === "STRUCTURAL" ? "structural" : "architectural";
     const full = { ...metadata, discipline } as Record<string, unknown>;
-    // No file yet (dialogue opened from the category dropdown): stash the
-    // metadata for the next dropped drawing instead of queueing.
-    if (!file) {
-      setPendingMetadata(full);
-      setDialogOpen(false);
-      setDialogFile(null);
-      return;
-    }
-    const pending = pendingDialogFiles.current;
-    const idx = pending.findIndex((f) => f === file);
-    if (idx === -1) {
-      // Fallback: only the submitted file
-      pending.splice(0, 0, file);
-    } else {
-      pending.splice(idx, 1);
-    }
-    const newItems: UploadItem[] = [];
-    for (const f of pending) {
-      const key = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-      filesRef.current.set(key, f);
-      newItems.push({
-        key,
-        name: f.name,
-        sizeMb: f.size / (1024 * 1024),
-        ext: f.name.split(".").pop()?.toLowerCase() ?? "",
-        progress: 0,
-        status: "queued",
-        metadata: full,
-      });
-    }
-    pendingDialogFiles.current = [];
-    if (newItems.length === 0) {
-      setDialogOpen(false);
-      setDialogFile(null);
-      return;
-    }
-    const next = [...uploadsRef.current, ...newItems];
-    uploadsRef.current = next;
-    setUploads(next);
+    setConfiguredMetadata(full);
     setDialogOpen(false);
     setDialogFile(null);
-    void runQueue();
+    setStep("upload");
+    setDropError(null);
+    const held = heldFile.current;
+    if (held) {
+      heldFile.current = null;
+      enqueueFiles([held], full);
+    }
   }
 
   function cancelUploadDialog() {
-    pendingDialogFiles.current = [];
+    heldFile.current = null;
     setDialogOpen(false);
     setDialogFile(null);
-  }
-
-  // Drop path: if the dialogue already captured metadata, attach it; else
-  // open the dialogue for this file.
-  function openDialogForFile(file: File) {
-    if (pendingMetadata) {
-      const full = pendingMetadata;
-      setPendingMetadata(null);
-      const key = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-      filesRef.current.set(key, file);
-      const next = [...uploadsRef.current, {
-        key,
-        name: file.name,
-        sizeMb: file.size / (1024 * 1024),
-        ext: file.name.split(".").pop()?.toLowerCase() ?? "",
-        progress: 0,
-        status: "queued" as const,
-        metadata: full,
-      }];
-      uploadsRef.current = next;
-      setUploads(next);
-      void runQueue();
-      return;
-    }
-    setDialogFile(file);
-    setDialogOpen(true);
+    // Back to the Choose step so the user can re-pick a category.
+    setStep("choose");
   }
 
   async function confirmDelete() {
@@ -599,6 +568,34 @@ export default function DrawingsPage() {
 
           {/* Upload */}
           <div className="card space-y-4">
+            {/* Ordered flow: Choose → Configure → Upload & Extract */}
+            <div className="flex items-center gap-3">
+              {UPLOAD_STEPS.map((s, i) => (
+                <div key={s.id} className="flex items-center gap-2">
+                  <span
+                    className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${
+                      step === s.id
+                        ? "bg-primary text-on-primary"
+                        : "bg-surface-container text-on-surface-variant"
+                    }`}
+                  >
+                    {i + 1}
+                  </span>
+                  <span
+                    className={`text-xs ${
+                      step === s.id
+                        ? "font-semibold text-on-surface"
+                        : "text-on-surface-variant"
+                    }`}
+                  >
+                    {s.label}
+                  </span>
+                  {i < UPLOAD_STEPS.length - 1 && (
+                    <span className="text-outline-variant">›</span>
+                  )}
+                </div>
+              ))}
+            </div>
             <div className="flex items-center gap-3">
               <label className="text-xs font-semibold text-on-surface-variant uppercase tracking-wide">
                 Category
@@ -612,11 +609,15 @@ export default function DrawingsPage() {
                   const opt = CATEGORY_OPTIONS.find((o) => o.value === next);
                   if (!opt || opt.disabled) return;
                   setCategory(next);
-                  // Choosing AR/ST opens the Dev Concepts dialogue so the
-                  // QS can tell the system what they are preparing.
+                  // Step 1 → Step 2: choosing AR/ST opens the Configure
+                  // dialogue so the QS can tell the system what they are
+                  // preparing. Parameters are discipline-specific, so discard
+                  // any previously captured metadata for the old category.
                   if (next === "ARCHITECTURAL" || next === "STRUCTURAL") {
                     setDialogFile(null);
                     setDialogOpen(true);
+                    setStep("configure");
+                    setConfiguredMetadata(null);
                   }
                 }}
               >
@@ -635,7 +636,11 @@ export default function DrawingsPage() {
               <input {...getInputProps()} />
               <Upload size={32} className="mx-auto text-outline mb-3" />
               <p className="text-on-surface font-medium">
-                {isDragActive ? "Drop files here" : "Drag & drop PDF / DXF / DWG files, or click to browse"}
+                {isDragActive
+                  ? "Drop files here"
+                  : step === "upload"
+                    ? "Drag & drop your PDF / DXF / DWG file to upload & extract"
+                    : "Drop your file here — it will upload after you finish configuring"}
               </p>
               <p className="text-on-surface-variant text-sm mt-1">Max 100MB per file · PDF, DXF, DWG (Beta) — uploads queue in order and can be stopped anytime</p>
             </div>
