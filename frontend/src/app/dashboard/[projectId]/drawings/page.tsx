@@ -322,8 +322,7 @@ export default function DrawingsPage() {
       if (accepted.length === 0) return;
       pendingDialogFiles.current = [...pendingDialogFiles.current, ...accepted];
       if (!dialogOpen) {
-        setDialogFile(accepted[0]);
-        setDialogOpen(true);
+        openDialogForFile(accepted[0]);
       }
       return;
     }
@@ -376,6 +375,9 @@ export default function DrawingsPage() {
   // Dev Concepts upload dialogue: ask what the QS prepared before uploading
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogFile, setDialogFile] = useState<File | null>(null);
+  // Metadata captured from the dialogue before a file is dropped — applied
+  // to the next uploaded AR/ST drawing.
+  const [pendingMetadata, setPendingMetadata] = useState<Record<string, unknown> | null>(null);
   // Element inventory: discipline + element census of the drawing
   const [inventoryFor, setInventoryFor] = useState<Drawing | null>(null);
   const [inventory, setInventory] = useState<any>(null);
@@ -418,11 +420,19 @@ export default function DrawingsPage() {
   // Dev Concepts dialogue submit: attach metadata to each held file and queue.
   function submitUploadDialog(
     metadata: UploadDialogPayload,
-    file: File
+    file: File | null
   ) {
     const discipline =
       category === "STRUCTURAL" ? "structural" : "architectural";
     const full = { ...metadata, discipline } as Record<string, unknown>;
+    // No file yet (dialogue opened from the category dropdown): stash the
+    // metadata for the next dropped drawing instead of queueing.
+    if (!file) {
+      setPendingMetadata(full);
+      setDialogOpen(false);
+      setDialogFile(null);
+      return;
+    }
     const pending = pendingDialogFiles.current;
     const idx = pending.findIndex((f) => f === file);
     if (idx === -1) {
@@ -463,6 +473,32 @@ export default function DrawingsPage() {
     pendingDialogFiles.current = [];
     setDialogOpen(false);
     setDialogFile(null);
+  }
+
+  // Drop path: if the dialogue already captured metadata, attach it; else
+  // open the dialogue for this file.
+  function openDialogForFile(file: File) {
+    if (pendingMetadata) {
+      const full = pendingMetadata;
+      setPendingMetadata(null);
+      const key = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      filesRef.current.set(key, file);
+      const next = [...uploadsRef.current, {
+        key,
+        name: file.name,
+        sizeMb: file.size / (1024 * 1024),
+        ext: file.name.split(".").pop()?.toLowerCase() ?? "",
+        progress: 0,
+        status: "queued" as const,
+        metadata: full,
+      }];
+      uploadsRef.current = next;
+      setUploads(next);
+      void runQueue();
+      return;
+    }
+    setDialogFile(file);
+    setDialogOpen(true);
   }
 
   async function confirmDelete() {
@@ -553,6 +589,12 @@ export default function DrawingsPage() {
                   const opt = CATEGORY_OPTIONS.find((o) => o.value === next);
                   if (!opt || opt.disabled) return;
                   setCategory(next);
+                  // Choosing AR/ST opens the Dev Concepts dialogue so the
+                  // QS can tell the system what they are preparing.
+                  if (next === "ARCHITECTURAL" || next === "STRUCTURAL") {
+                    setDialogFile(null);
+                    setDialogOpen(true);
+                  }
                 }}
               >
                 {CATEGORY_OPTIONS.map((o) => (
@@ -756,7 +798,7 @@ export default function DrawingsPage() {
       </div>
 
       {/* Dev Concepts upload dialogue — ask what the QS prepared (AR/ST only) */}
-      {dialogOpen && dialogFile && (
+      {dialogOpen && (
         <DrawingUploadDialog
           isOpen={dialogOpen}
           discipline={category === "STRUCTURAL" ? "structural" : "architectural"}
