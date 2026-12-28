@@ -50,7 +50,7 @@ interface DrawingUploadDialogProps {
   discipline: "architectural" | "structural";
   file: File | null;
   onClose: () => void;
-  onSubmit: (metadata: UploadMetadataPayload, file: File) => void;
+  onSubmit: (metadata: UploadMetadataPayload, file: File | null) => void;
 }
 
 const parseLayers = (raw: string): string =>
@@ -122,7 +122,7 @@ export const DrawingUploadDialog: React.FC<DrawingUploadDialogProps> = ({
   const [slabLayers, setSlabLayers] = useState("S-SLAB, SLAB");
   const [rebarLayers, setRebarLayers] = useState("S-REBAR, REBAR");
 
-  if (!isOpen || !file) return null;
+  if (!isOpen) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -199,9 +199,19 @@ export const DrawingUploadDialog: React.FC<DrawingUploadDialogProps> = ({
               {title}
             </h2>
             <p className="text-xs text-on-surface-variant mt-0.5">
-              File: <span className="font-mono">{file.name}</span>{" "}
-              ({(file.size / 1024).toFixed(1)} KB) — tell the system what this
-              sheet is so it can extract it correctly.
+              {file ? (
+                <>
+                  File: <span className="font-mono">{file.name}</span>{" "}
+                  ({(file.size / 1024).toFixed(1)} KB) — tell the system what
+                  this sheet is so it can extract it correctly.
+                </>
+              ) : (
+                <>
+                  No file selected yet — fill in what you are preparing, then
+                  drop the drawing. The answers will be saved with your next
+                  upload.
+                </>
+              )}
             </p>
           </div>
           <button
