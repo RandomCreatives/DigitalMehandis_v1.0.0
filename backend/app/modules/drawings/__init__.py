@@ -277,6 +277,65 @@ async def delete_upload_session(
     return {"message": "Upload session discarded", "chunks_deleted": len(chunks)}
 
 
+@router.post("/projects/{project_id}/drawings/{drawing_id}/inventory/analyze")
+async def analyze_drawing_inventory(
+    project_id: UUID,
+    drawing_id: UUID,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Re-run the element census (discipline + element counts) for a drawing."""
+    await _get_project(project_id, user, db)
+    result = await db.execute(select(Drawing).where(Drawing.id == drawing_id, Drawing.project_id == project_id))
+    drawing = result.scalar_one_or_none()
+    if not drawing:
+        raise HTTPException(404, "Drawing not found")
+    from app.services.inventory_service import analyze_drawing, persist_inventory
+    inventory = await analyze_drawing(drawing, db)
+    await persist_inventory(drawing_id, inventory, db)
+    return inventory
+
+
+@router.get("/projects/{project_id}/drawings/{drawing_id}/inventory")
+async def get_drawing_inventory(
+    project_id: UUID,
+    drawing_id: UUID,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Stored element census (auto-generated after DXF extraction; None if not analyzed)."""
+    await _get_project(project_id, user, db)
+    result = await db.execute(select(Drawing).where(Drawing.id == drawing_id, Drawing.project_id == project_id))
+    drawing = result.scalar_one_or_none()
+    if not drawing:
+        raise HTTPException(404, "Drawing not found")
+    from app.db.models_phase3 import DrawingInventory
+    inv_res = await db.execute(
+        select(DrawingInventory).where(DrawingInventory.drawing_id == drawing_id))
+    inv = inv_res.scalar_one_or_none()
+    if inv is None:
+        return {"drawing_id": str(drawing_id), "filename": drawing.filename,
+                "status": "NOT_ANALYZED",
+                "detail": "No inventory yet — run analyze (DXF only; DWG is view-only until server extraction lands)."}
+    import json
+    elements = inv.elements_json
+    levels = inv.levels_json
+    totals = inv.totals_json
+    evidence = inv.discipline_evidence_json
+    return {
+        "drawing_id": str(drawing_id),
+        "filename": drawing.filename,
+        "discipline": inv.discipline,
+        "discipline_confidence": inv.discipline_confidence,
+        "discipline_evidence": evidence or [],
+        "elements": elements or {},
+        "levels_detected": levels or [],
+        "totals": totals or {},
+        "status": inv.status,
+        "detail": inv.detail,
+    }
+
+
 @router.get("/projects/{project_id}/drawings", response_model=list[DrawingOut])
 async def list_drawings(project_id: UUID, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     await _get_project(project_id, user, db)
