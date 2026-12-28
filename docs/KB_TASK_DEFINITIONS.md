@@ -260,12 +260,17 @@ b/n … / STAIR CASE b/n …`), rows keyed by axis and bar position
 1. **Cutting length** = sum of straight lengths (member dim − 2×cover based) **+ hook
    allowances**: 45° → **1d**, 90° → **2d**, 135° → **3d**, 180° → **4d** per bend (`IN`).
 2. **Number of bars** (spaced bars) = `(opposite length − 2×cover) / spacing + 1`.
+   *Mesh application QS-confirmed 2026-12-28: cover belongs in the equation —
+   count and length both use `D − 2×cover` (`ELEMENT_LABEL_TEMPLATES.md` ET-02).*
 3. **Unit weight** = `d²/162 kg/m` (`IN` formula; `LOCAL` sheet uses exactly:
    Ø6 0.222 · Ø8 0.395 · Ø10 0.617 · Ø12 0.888 · Ø14 1.21 · Ø16 1.58 · Ø20 2.47 · Ø24 3.55).
 4. **Weight** = cutting length × unit weight × total bars.
 
 **Concrete covers (`IN` course, `TBD-LOCAL` Q4):** footing 50 mm, column 40 mm,
 beam 25 mm, slab 15 mm, stair 15 mm (IS-style; confirm ET values).
+**Local drawn evidence (2026-12-28):** beam cover **30 mm** on `Sec. 1-1`
+(inner 440×240 within 300×500) — supersedes the IN 25 mm for that office's
+beam details; slab/footing/column covers still to confirm (§8 Q4).
 
 **Aggregation:** lengths summed per diameter per structure part → kg per diameter →
 BOQ steel lines (`Diam Ømm Deformed bar`, kg, split sub/superstructure).
@@ -364,8 +369,9 @@ Summary (A, B → Total A+B → +15% VAT → Grand Total)
 1. **Working space — spec answered, practice to confirm:** BaTCoDA primary source (verified 2026-12-28) mandates **250 mm/side** for pit/trench (§023134) and caps bulk working space at 500 mm/side (§023133). Remaining check: do your takeoff sheets use 250 mm? (Compare pit dims vs footing sizes in `BOQ.xlsm`.)
 2. **PCC thickness** used locally: always 150 mm, or varies 100–150?
 3. **Lintel bearing:** 230 mm/side locally, or per ET spec/detail?
-4. **Concrete covers** per member in ET practice (50/40/25/15?) — confirm against
-   a structural drawing's cover notes.
+4. **Concrete covers** per member — **partially answered:** beam cover **30 mm
+   drawn** (`Sec. 1-1`, 2026-12-28). Still confirm slab cover (the `c` in the
+   ET-02 mesh equation), footing and column covers from sections/notes.
 5. **Footing frustum shuttering:** included in local shuttering quantities or
    base-block sides only (course method)?
 6. **Wastage allowances:** marble/tile +10% locally? Any wastage on blockwork?
