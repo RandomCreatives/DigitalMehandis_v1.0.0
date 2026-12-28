@@ -38,6 +38,15 @@ INSUNITS=4 mm, 8,372 model entities, 60 layers, layouts `Layout1`,
   It is the leftmost model-space zone.
 - **Section fingerprint:** level labels `BASEMENT / GROUND / NGL / FIRST
   FLOOR / … / FOURTH FLOOR / ROOF TERRACE` and spot-elevation blocks.
+- **Split-ST fingerprint (Ambaye, CAD test 003):** structural set in two files —
+  `ST_01 … Vertical and Foundation`, `ST_02 … Beam and Slab`; detail sheets
+  named by drawing-page ranges in the filename (`(1PG-17PG) MAT`,
+  `(18PG-26PG) COLUMN DETAIL`, `(27PG-45PG) SHEARWALL…`). When filenames carry
+  sheet ranges, range + element word *is* the sheet identification — record
+  it verbatim.
+- **DWG-only sets:** no DXF twin exists for CAD test 003; the identification
+  above applies after DWG conversion (KB-W17/W19 spike). Until then, sheet
+  identity comes from filename + title-block evidence recorded at conversion.
 
 ## 2. Measurement primitives (how a number is taken)
 
@@ -78,6 +87,24 @@ INSUNITS=4 mm, 8,372 model entities, 60 layers, layouts `Layout1`,
   (foundation plan/schedule) even though the AR plan shows the same grid —
   AR grids locate columns; ST sizes the excavation.
 
+## 3b. Earthwork variant: mat (raft) foundation — Ambaye (CAD test 003)
+
+Basement-box excavation over a mat replaces isolated-footing pits
+(rows 4–5 above do not apply). Source sheets: ST_01 (vertical +
+foundation) + detail sheet `(1PG-17PG) MAT`; site plan for areas;
+sections for founding depth (13.3 m in the oracle).
+
+| Item | Source | BaTCoDA | Formula / QS-oracle note |
+|---|---|---|---|
+| Site clearance + topsoil strip | AR Site Plan | §023121 / §023131 | Area ×1; strip 0.20 m in oracle (spec 200–300 mm) → volume |
+| Bulk excavation (basement box) | Site Plan limits + sections | §023133; stages §023132 | 1500 mm stage lines over bulk polygon. Oracle: 1277.94 m² × (8×1.5 + 1.3) = 16,996.602 m³. **Record divergence:** QS bulk area = full site area; mat area = 1201.7 m² — limits basis stated per project |
+| Backfill around retaining walls | Derived (perimeter strip) | §023141 | Oracle: 154.54 × 0.50 × 14.80 = 1,143.596 m³ |
+| Selected material under mat | ST detail + spec | §023142 | Oracle records **nil** — a nil decision is data; record it, don't omit the line |
+| Disposal / cart away | Derived | §02315 identity | Oracle QS 17,507.778 m³ **breaks** the identity (expected 16,108.59) — engine must flag |
+| Lean concrete under mat (50 mm) | ST_01 / MAT detail | §03153 | Takeoff area 1201.7 m² (billed by area stating thickness); BOQ qty = takeoff ×1.05 explicit factor |
+
+See `docs/CAD_TEST_003_EVALUATION.md` for the full target table.
+
 ## 4. Other topics — stubs (develop next, same format, one row per item)
 
 | Topic | Source sheet(s) | BaTCoDA unit rule | Status |
@@ -114,3 +141,12 @@ the AR↔ST trace is a row in each affected topic, never implicit.
    never a guessed value.
 5. Each completed topic is proven against a real QS takeoff (e.g.
    `BOQ.xlsm` G+1 Take off Sheet) within ET rounding before the next topic.
+
+## 6. Oracle sets & proof targets
+
+- **Set 1 — G+1 (`BOQ.xlsm`):** residential takeoff→BOQ chain; targets in
+  `KB_TASK_DEFINITIONS.md` §7 (incl. Masonry A.3 and BBS linkage anomalies).
+- **Set 2 — Ambaye (CAD test 003):** earthwork staging, mat foundation,
+  per-element concrete/formwork/BBS; targets in `CAD_TEST_003_EVALUATION.md`.
+- Each completed source-map row is proven against its oracle set (§5 rule 5)
+  before the next topic starts.
