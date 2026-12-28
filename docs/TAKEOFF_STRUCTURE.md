@@ -160,3 +160,23 @@ prove Steps 1–5; drawings enter at Step 6 — variables isolated one at a time
 - `BoqLine`: abstract ref, qty (linked), rate link
   (edition, AA-DC code, rate, match_type, confirmed_by), allowance factor,
   amount. Takeoff tables carry **no rate fields at all**.
+
+## 8. Lifecycle, revisions & benchmarking (industry review, 2026-12-28)
+
+Source review: `docs/TAKEOFF_INDUSTRY_REVIEW.md` (Autodesk / RIB /
+ProjectManager / quantity-takeoff.com). The literature confirms this
+structure's skeleton (net-in-place quantities → BoQ with rates on its
+lines; count/length/area/weight/volume primitives; section→assembly
+hierarchy; extraction with human check) and adds two requirements
+candidates beyond the proof ladder:
+
+- **Lifecycle re-takeoff:** takeoff recurs at bid → execution → change
+  orders/variations → final reconciliation. *Candidate (later stage):*
+  versioned `TakeoffLine`s; a drawing revision flags affected lines (via
+  per-line provenance) for re-adjudication instead of silent staleness.
+  Open QS question: current variations practice + change tracking.
+- **Historical benchmarking:** past takeoffs benchmark new ones. DM seed =
+  Oracle Sets 1–4 + AA-DC 2019-Q1; the §6 proof ladder is the disciplined
+  form, QS-confirmed office settings (covers, rounding, working space)
+  the forward form.
+
