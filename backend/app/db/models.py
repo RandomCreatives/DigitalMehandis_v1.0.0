@@ -99,6 +99,26 @@ class Drawing(Base):
     project: Mapped["Project"] = relationship("Project", back_populates="drawings")
 
 
+# ── Drawing upload chunks (multi-chunk upload, bypasses platform body caps) ──
+
+class DrawingUploadChunk(Base):
+    """Pieces of a drawing uploaded in chunks.
+
+    Serverless platforms cap function request bodies (Vercel: 4.5 MB),
+    which rejects drawing files larger than that. The browser splits the
+    file into small chunks; a final "complete" endpoint reassembles them
+    into the Drawing row (bytes stored in DB, disk path best-effort).
+    """
+    __tablename__ = "drawing_upload_chunks"
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID(), primary_key=True, default=uuid.uuid4)
+    project_id: Mapped[uuid.UUID] = mapped_column(GUID(), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False)
+    session_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    chunk_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    content: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+
+
 class TakeoffItem(Base):
     __tablename__ = "takeoff_items"
 

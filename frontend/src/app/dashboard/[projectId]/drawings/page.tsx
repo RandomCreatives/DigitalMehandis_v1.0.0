@@ -29,6 +29,11 @@ const MlightCadViewer = dynamic(
 
 const CATEGORIES: DrawingCategory[] = ["ARCHITECTURAL", "STRUCTURAL", "ELECTRICAL", "SANITARY"];
 
+// Platform function bodies are capped (Vercel: 4.5 MB). Files larger than
+// SINGLE_UPLOAD_MAX_MB go through the multi-chunk path in 1.5 MB pieces.
+const SINGLE_UPLOAD_MAX_MB = 3.5;
+const CHUNK_SIZE_MB = 1.5;
+
 interface ViewerState {
   drawingId: string;
   blobUrl: string;
@@ -135,24 +140,25 @@ export default function DrawingsPage() {
     }
     const controller = new AbortController();
     patchUpload(item.key, { status: "uploading", progress: 0, controller });
-    const fd = new FormData();
-    fd.append("file", file);
+    const isChunked = file.size > SINGLE_UPLOAD_MAX_MB * 1024 * 1024;
     try {
-      const { data } = await api.post(
-        `/projects/${projectId}/drawings/upload?category=${category}&discipline=${category}`,
-        fd,
-        {
-          headers: { "Content-Type": "multipart/form-data" },
-          signal: controller.signal,
-          onUploadProgress: (e) => {
-            if (e.total) {
-              patchUpload(item.key, {
-                progress: Math.min(100, Math.round((e.loaded / e.total) * 100)),
-              });
+      const { data } = isChunked
+        ? await uploadChunked(file, item, controller)
+        : await api.post(
+            `/projects/${projectId}/drawings/upload?category=${category}&discipline=${category}`,
+            buildFormData(file),
+            {
+              headers: { "Content-Type": "multipart/form-data" },
+              signal: controller.signal,
+              onUploadProgress: (e) => {
+                if (e.total) {
+                  patchUpload(item.key, {
+                    progress: Math.min(100, Math.round((e.loaded / e.total) * 100)),
+                  });
+                }
+              },
             }
-          },
-        }
-      );
+          );
       const drawingId = data?.drawing?.id as string | undefined;
       patchUpload(item.key, { progress: 100, drawingId });
       await load();
@@ -175,6 +181,63 @@ export default function DrawingsPage() {
     } finally {
       filesRef.current.delete(item.key);
     }
+  }
+
+  /**
+   * Multi-chunk upload for large files: platform function bodies are
+   * capped (Vercel: 4.5 MB), so the file is split into small pieces that
+   * pass the cap; the server reassembles them in upload-complete.
+   */
+  async function uploadChunked(file: File, item: UploadItem, controller: AbortController) {
+    const sessionId = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    const total = file.size;
+    let uploaded = 0;
+    const chunkSize = CHUNK_SIZE_MB * 1024 * 1024;
+    const chunkCount = Math.ceil(total / chunkSize);
+
+    try {
+      for (let i = 0; i < chunkCount; i++) {
+        if (controller.signal.aborted) {
+          throw Object.assign(new Error("aborted"), { code: "ERR_CANCELED" });
+        }
+        const start = i * chunkSize;
+        const slice = file.slice(start, Math.min(start + chunkSize, total));
+        const fd = new FormData();
+        fd.append("file", slice, `${file.name}.part${i}`);
+        const { data } = await api.post(
+          `/projects/${projectId}/drawings/upload-chunk?session_id=${encodeURIComponent(sessionId)}&chunk_index=${i}`,
+          fd,
+          {
+            headers: { "Content-Type": "multipart/form-data" },
+            signal: controller.signal,
+            onUploadProgress: (e) => {
+              uploaded = start + Math.min(e.loaded ?? 0, slice.size);
+              patchUpload(item.key, { progress: Math.min(99, Math.round((uploaded / total) * 100)) });
+            },
+          }
+        );
+        void data;
+      }
+
+      const qs = `session_id=${encodeURIComponent(sessionId)}&filename=${encodeURIComponent(file.name)}&category=${category}&discipline=${category}`;
+      return await api.post(`/projects/${projectId}/drawings/upload-complete?${qs}`);
+    } catch (err) {
+      // Drop any already-sent chunks so the session doesn't linger server-side.
+      try {
+        await api.delete(
+          `/projects/${projectId}/drawings/upload-session/${encodeURIComponent(sessionId)}`
+        );
+      } catch {
+        /* cleanup is best-effort */
+      }
+      throw err;
+    }
+  }
+
+  function buildFormData(file: File) {
+    const fd = new FormData();
+    fd.append("file", file);
+    return fd;
   }
 
   async function runQueue() {

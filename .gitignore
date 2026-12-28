@@ -29,6 +29,7 @@ yarn-error.log*
 
 # Uploads
 backend/uploads/
+uploads/
 
 # SQLite local dev database
 backend/*.db

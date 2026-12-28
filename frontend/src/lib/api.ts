@@ -41,6 +41,8 @@ export function getApiErrorMessage(
         return "An account with this email already exists. Please sign in instead.";
       case 422:
         return "Please check your details and try again.";
+      case 413:
+        return "This file is too large for a single request — it will be uploaded in chunks automatically. If it still fails, try a smaller file.";
       case 503:
         return "The service is temporarily unavailable. Please try again in a moment.";
       default:
