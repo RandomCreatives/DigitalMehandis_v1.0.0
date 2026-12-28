@@ -52,3 +52,6 @@ Thumbs.db
 
 # Downloaded Drive reference material (Dev Concepts specs)
 google_drive/
+
+# Reference repo clones (analysis scratch)
+_refs/
