@@ -181,3 +181,78 @@ class RateMatchingService:
                 )
         results.sort(key=lambda x: x["confidence"], reverse=True)
         return results[:top_n]
+
+    @classmethod
+    async def match_rate(
+        cls,
+        element_description: str,
+        element_discipline: str,
+        standard: str | None = None,
+        db=None,
+    ):
+        """Async rate match: returns top rate items for a suggestion.
+
+        Looks up active rate items and returns the best match. The
+        measurement standard (MOWUD/NRM2/CUSTOM from the dialogue) is
+        accepted for caller context; rate items are not yet tagged with a
+        standard, so it is not used as a filter. Returns an empty list
+        when no rates exist or nothing scores above zero.
+
+        Pass an open ``db`` AsyncSession to reuse the caller's
+        transaction; otherwise a fresh session is opened.
+        """
+        from app.db.models_cost import RateItem
+        from sqlalchemy import select
+
+        if db is not None:
+            session = db
+            own = False
+        else:
+            from app.db.session import get_session_local
+
+            session = get_session_local()()
+            own = True
+
+        try:
+            result = await session.execute(
+                select(RateItem).where(RateItem.is_verified == True)  # noqa: E712
+            )
+            rates = result.scalars().all()
+        finally:
+            if own:
+                await session.close()
+
+        if not rates:
+            return []
+
+        # Map discipline to a category keyword set for scoring
+        disc_map = {
+            "AR": "WALL",
+            "ST": "CONCRETE",
+            "ARCHITECTURAL": "WALL",
+            "STRUCTURAL": "CONCRETE",
+        }
+        category = disc_map.get(element_discipline.upper(), "WALL")
+        unit = "m2" if "m2" in (element_description or "").lower() else (
+            "m3" if "m3" in (element_description or "").lower() else "Nr"
+        )
+
+        matches = cls.find_best_matches(
+            element_category=category,
+            element_description=element_description,
+            element_unit=unit,
+            rate_items=rates,
+            top_n=1,
+        )
+        if not matches:
+            return []
+
+        # Re-fetch the rate row to attach its ORM id (uses the same session)
+        from app.db.models_cost import RateItem as _RI
+        from sqlalchemy import select as _select
+
+        result = await session.execute(
+            _select(_RI).where(_RI.id == matches[0]["rate_item_id"])
+        )
+        row = result.scalar_one_or_none()
+        return [row] if row else []

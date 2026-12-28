@@ -53,11 +53,18 @@ class DXFBlockUpdate(BaseModel):
     user_override: str | None = None # We should add user_override to DXFBlock model too
 
 class ConversionRequest(BaseModel):
-    wall_height: float = 3.0
-    slab_thickness: float = 0.15
-    floor_count: float = 1.0
-    beam_width: float = 0.25
-    beam_depth: float = 0.5
+    """Manual overrides for the takeoff multipliers.
+
+    All fields are optional: when omitted (or None), the conversion service
+    reads the values from the drawing's upload_metadata (the Dev Concepts
+    dialogue) instead. Pass a value explicitly only to override what the
+    dialogue captured.
+    """
+    wall_height: float | None = None
+    slab_thickness: float | None = None
+    floor_count: float | None = None
+    beam_width: float | None = None
+    beam_depth: float | None = None
 
 class QuantitySuggestionOut(BaseModel):
     id: UUID
@@ -74,6 +81,7 @@ class QuantitySuggestionOut(BaseModel):
     unit: str
     multiplier: float
     formula_applied: str | None
+    boq_location: str | None = None
     suggested_rate_id: UUID | None
     confidence: float
     status: str

@@ -163,6 +163,10 @@ class QuantitySuggestion(Base):
     confidence: Mapped[float] = mapped_column(Float, default=0.0)
     user_override: Mapped[str | None] = mapped_column(String(100))
 
+    # Boq location tag from the Dev Concepts upload dialogue
+    # (level.name / level.zone) — traces each line to where it sits on site.
+    boq_location: Mapped[str | None] = mapped_column(String(100))
+
     status: Mapped[str] = mapped_column(String(20), default="PENDING")
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     reviewed_by: Mapped[uuid.UUID | None] = mapped_column(GUID(), ForeignKey("users.id", ondelete="SET NULL"))
