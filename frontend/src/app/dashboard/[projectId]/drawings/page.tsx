@@ -270,10 +270,25 @@ export default function DrawingsPage() {
     accept: { "application/pdf": [".pdf"], "image/vnd.dxf": [".dxf"], "application/octet-stream": [".dwg"] },
   });
 
-  async function handleDelete(id: string) {
-    if (!confirm("Delete this drawing?")) return;
-    await api.delete(`/projects/${projectId}/drawings/${id}`);
-    setDrawings((d) => d.filter((x) => x.id !== id));
+  const [pendingDelete, setPendingDelete] = useState<Drawing | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  function handleDelete(drawing: Drawing) {
+    setPendingDelete(drawing);
+  }
+
+  async function confirmDelete() {
+    if (!pendingDelete) return;
+    setDeleting(true);
+    try {
+      await api.delete(`/projects/${projectId}/drawings/${pendingDelete.id}`);
+      setDrawings((d) => d.filter((x) => x.id !== pendingDelete.id));
+      setPendingDelete(null);
+    } catch {
+      alert("Failed to delete drawing");
+    } finally {
+      setDeleting(false);
+    }
   }
 
   async function handleOpen(drawing: Drawing) {
@@ -517,7 +532,7 @@ export default function DrawingsPage() {
                             </button>
                           )}
                           <button
-                            onClick={() => handleDelete(d.id)}
+                            onClick={() => handleDelete(d)}
                             className="btn-ghost py-1 px-2 text-error"
                             aria-label="Delete"
                           >
@@ -533,6 +548,30 @@ export default function DrawingsPage() {
           )}
         </div>
       </div>
+
+      {/* Delete confirmation — proper Yes/No dialog (native confirm() is
+          suppressed in some preview iframes, which made delete look dead) */}
+      {pendingDelete && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" role="dialog" aria-modal="true">
+          <div className="card p-6 w-full max-w-md space-y-4">
+            <p className="font-semibold text-on-surface">Are you sure you want to delete this drawing?</p>
+            <p className="text-sm text-on-surface-variant break-all">
+              {pendingDelete.filename}
+            </p>
+            <p className="text-xs text-on-surface-variant">
+              Its extracted layers, blocks and suggestions will also be removed. This cannot be undone.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button onClick={() => setPendingDelete(null)} disabled={deleting} className="btn-ghost py-2 px-4">
+                No
+              </button>
+              <button onClick={confirmDelete} disabled={deleting} className="btn-primary py-2 px-4 bg-error text-white">
+                {deleting ? "Deleting…" : "Yes, delete"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }
