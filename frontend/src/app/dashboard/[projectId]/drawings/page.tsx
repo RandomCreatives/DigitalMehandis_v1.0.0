@@ -27,7 +27,21 @@ const MlightCadViewer = dynamic(
   { ssr: false }
 );
 
-const CATEGORIES: DrawingCategory[] = ["ARCHITECTURAL", "STRUCTURAL", "ELECTRICAL", "SANITARY"];
+// Dev Concepts upload dialogue — asks what the QS prepared before uploading
+const DrawingUploadDialog = dynamic(
+  () => import("@/components/DrawingUploadDialog"),
+  { ssr: false }
+);
+type UploadDialogPayload = import("@/components/DrawingUploadDialog").UploadMetadataPayload;
+
+// Category choices: Electrical and Sanitary are greyed out for this phase —
+// only Architectural and Structural are supported (AR + ST scope).
+const CATEGORY_OPTIONS: { value: DrawingCategory; label: string; disabled: boolean }[] = [
+  { value: "ARCHITECTURAL", label: "ARCHITECTURAL", disabled: false },
+  { value: "STRUCTURAL", label: "STRUCTURAL", disabled: false },
+  { value: "ELECTRICAL", label: "ELECTRICAL (not yet supported)", disabled: true },
+  { value: "SANITARY", label: "SANITARY (not yet supported)", disabled: true },
+];
 
 // Platform function bodies are capped (Vercel: 4.5 MB). Files larger than
 // SINGLE_UPLOAD_MAX_MB go through the multi-chunk path in 1.5 MB pieces.
@@ -53,6 +67,7 @@ interface UploadItem {
   error?: string;
   drawingId?: string;
   controller?: AbortController;
+  metadata?: Record<string, unknown>; // Dev Concepts upload dialogue payload
 }
 
 export default function DrawingsPage() {
@@ -146,7 +161,7 @@ export default function DrawingsPage() {
         ? await uploadChunked(file, item, controller)
         : await api.post(
             `/projects/${projectId}/drawings/upload?category=${category}&discipline=${category}`,
-            buildFormData(file),
+            buildFormData(file, item.metadata),
             {
               headers: { "Content-Type": "multipart/form-data" },
               signal: controller.signal,
@@ -219,7 +234,10 @@ export default function DrawingsPage() {
         void data;
       }
 
-      const qs = `session_id=${encodeURIComponent(sessionId)}&filename=${encodeURIComponent(file.name)}&category=${category}&discipline=${category}`;
+      const metaParam = item.metadata
+        ? `&metadata=${encodeURIComponent(JSON.stringify(item.metadata))}`
+        : "";
+      const qs = `session_id=${encodeURIComponent(sessionId)}&filename=${encodeURIComponent(file.name)}&category=${category}&discipline=${category}${metaParam}`;
       return await api.post(`/projects/${projectId}/drawings/upload-complete?${qs}`);
     } catch (err) {
       // Drop any already-sent chunks so the session doesn't linger server-side.
@@ -234,9 +252,12 @@ export default function DrawingsPage() {
     }
   }
 
-  function buildFormData(file: File) {
+  function buildFormData(file: File, metadata?: Record<string, unknown>) {
     const fd = new FormData();
     fd.append("file", file);
+    if (metadata) {
+      fd.append("metadata", JSON.stringify(metadata));
+    }
     return fd;
   }
 
@@ -288,7 +309,25 @@ export default function DrawingsPage() {
     }
   }
 
+  // Files held back while the Dev Concepts dialogue is answered (AR/ST only)
+  const pendingDialogFiles = useRef<File[]>([]);
+
   const onDrop = useCallback(async (files: File[]) => {
+    // AR/ST uploads ask what the QS prepared first (Dev Concepts dialogue).
+    if (category === "ARCHITECTURAL" || category === "STRUCTURAL") {
+      const accepted = files.filter((f) => {
+        const name = f.name.toLowerCase();
+        return name.endsWith(".pdf") || name.endsWith(".dxf") || name.endsWith(".dwg");
+      });
+      if (accepted.length === 0) return;
+      pendingDialogFiles.current = [...pendingDialogFiles.current, ...accepted];
+      if (!dialogOpen) {
+        setDialogFile(accepted[0]);
+        setDialogOpen(true);
+      }
+      return;
+    }
+
     const newItems: UploadItem[] = [];
     for (const file of files) {
       const dupExisting = drawings.some(
@@ -334,6 +373,9 @@ export default function DrawingsPage() {
   });
 
   const [pendingDelete, setPendingDelete] = useState<Drawing | null>(null);
+  // Dev Concepts upload dialogue: ask what the QS prepared before uploading
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [dialogFile, setDialogFile] = useState<File | null>(null);
   // Element inventory: discipline + element census of the drawing
   const [inventoryFor, setInventoryFor] = useState<Drawing | null>(null);
   const [inventory, setInventory] = useState<any>(null);
@@ -371,6 +413,56 @@ export default function DrawingsPage() {
     } finally {
       setInventoryLoading(false);
     }
+  }
+
+  // Dev Concepts dialogue submit: attach metadata to each held file and queue.
+  function submitUploadDialog(
+    metadata: UploadDialogPayload,
+    file: File
+  ) {
+    const discipline =
+      category === "STRUCTURAL" ? "structural" : "architectural";
+    const full = { ...metadata, discipline } as Record<string, unknown>;
+    const pending = pendingDialogFiles.current;
+    const idx = pending.findIndex((f) => f === file);
+    if (idx === -1) {
+      // Fallback: only the submitted file
+      pending.splice(0, 0, file);
+    } else {
+      pending.splice(idx, 1);
+    }
+    const newItems: UploadItem[] = [];
+    for (const f of pending) {
+      const key = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      filesRef.current.set(key, f);
+      newItems.push({
+        key,
+        name: f.name,
+        sizeMb: f.size / (1024 * 1024),
+        ext: f.name.split(".").pop()?.toLowerCase() ?? "",
+        progress: 0,
+        status: "queued",
+        metadata: full,
+      });
+    }
+    pendingDialogFiles.current = [];
+    if (newItems.length === 0) {
+      setDialogOpen(false);
+      setDialogFile(null);
+      return;
+    }
+    const next = [...uploadsRef.current, ...newItems];
+    uploadsRef.current = next;
+    setUploads(next);
+    setDialogOpen(false);
+    setDialogFile(null);
+    void runQueue();
+  }
+
+  function cancelUploadDialog() {
+    pendingDialogFiles.current = [];
+    setDialogOpen(false);
+    setDialogFile(null);
   }
 
   async function confirmDelete() {
@@ -455,9 +547,19 @@ export default function DrawingsPage() {
               <select
                 className="input w-44"
                 value={category}
-                onChange={(e) => setCategory(e.target.value as DrawingCategory)}
+                onChange={(e) => {
+                  const next = e.target.value as DrawingCategory;
+                  // Greyed-out categories cannot be selected.
+                  const opt = CATEGORY_OPTIONS.find((o) => o.value === next);
+                  if (!opt || opt.disabled) return;
+                  setCategory(next);
+                }}
               >
-                {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+                {CATEGORY_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value} disabled={o.disabled}>
+                    {o.label}
+                  </option>
+                ))}
               </select>
             </div>
             <div
@@ -652,6 +754,17 @@ export default function DrawingsPage() {
           )}
         </div>
       </div>
+
+      {/* Dev Concepts upload dialogue — ask what the QS prepared (AR/ST only) */}
+      {dialogOpen && dialogFile && (
+        <DrawingUploadDialog
+          isOpen={dialogOpen}
+          discipline={category === "STRUCTURAL" ? "structural" : "architectural"}
+          file={dialogFile}
+          onClose={cancelUploadDialog}
+          onSubmit={submitUploadDialog}
+        />
+      )}
 
       {/* Element inventory panel — what drawing is this + what's on it */}
       {inventoryFor && (

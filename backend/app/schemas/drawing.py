@@ -13,6 +13,7 @@ class DrawingOut(BaseModel):
     scale: str | None
     title_block_text: str | None
     user_notes: str | None
+    upload_metadata: dict | None = None
     uploaded_at: datetime
 
     model_config = {"from_attributes": True}

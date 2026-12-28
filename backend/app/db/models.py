@@ -6,7 +6,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
-from app.db.types import GUID
+from app.db.types import GUID, json_type
 
 
 def now_utc():
@@ -94,6 +94,10 @@ class Drawing(Base):
     scale: Mapped[str | None] = mapped_column(String(50))
     title_block_text: Mapped[str | None] = mapped_column(Text)
     user_notes: Mapped[str | None] = mapped_column(Text)
+    # Upload dialogue metadata (Dev Concepts): sheet subtype, level/zone,
+    # geometry rules, defaults and layer map — what the QS prepared, so the
+    # system knows what it is looking at before extracting.
+    upload_metadata: Mapped[dict | None] = mapped_column(json_type())
     uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
 
     project: Mapped["Project"] = relationship("Project", back_populates="drawings")

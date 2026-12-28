@@ -49,3 +49,6 @@ Thumbs.db
 
 # Build artifacts
 *.tsbuildinfo
+
+# Downloaded Drive reference material (Dev Concepts specs)
+google_drive/
