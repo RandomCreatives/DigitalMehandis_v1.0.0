@@ -156,5 +156,10 @@ the AR↔ST trace is a row in each affected topic, never implicit.
   stages with 0.5 m/side working space; anomaly fixtures (duplicate links,
   orphaned BBS, zeroed pit block); targets/cautions in
   `docs/CAD_TEST_004_EVALUATION.md`. Workbook-side only (single AC1021 ST DWG).
+- **Set 4 — Dawit B+G+7 (CAD test 005):** footing-pad flavour (per-type
+  pit/lean/pad takeoff); **template-carryover fixture** vs Set 3 (identical
+  raw CAD areas/lump sums across buildings — provenance check target);
+  targets/cautions in `docs/CAD_TEST_005_EVALUATION.md`. Workbook-side only
+  (single AC1032 ST DWG, 17 MB).
 - Each completed source-map row is proven against its oracle set (§5 rule 5)
   before the next topic starts.
