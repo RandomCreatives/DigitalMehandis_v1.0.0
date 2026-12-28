@@ -136,6 +136,14 @@ CAD Files (AR·ST·SN·EL)
   federated; no silent drops. *Accept by replaying `BOQ.xlsm` (G+1) through DM:
   takeoff strips → suggestions → approvals → BOQ totals match the file, with the
   masonry-A.3 and BBS-rows-108–171 gaps surfaced as flags, not silence.*
+  **Status 2026-12-28 (built, partial):** promotion writer + abstracting +
+  BOQ-from-abstract with unmatched-rate flags landed (`modules/federation`,
+  tests 92 passed); Step-1 earthwork proof landed (`takeoff_step1.py`:
+  Ambaye/Yordanos/Dawit targets reproduce, identity-break/duplicate-link/
+  missing-count flags fire). Remaining Stage-A acceptance: full G+1 replay
+  through DM (needs takeoff-strip ingestion) — not yet claimed. Prod note:
+  new `federated_quantities` provenance columns need a one-time ALTER
+  (additive, nullable); do **not** re-run the AA-DC import.
 - **Stage B — Ingest + KB runtime.** Sheet classifier (filename/title-block/layer
   prefixes/content stats), unit normalisation, task definitions as data for the
   top tasks (excavation family, PCC, footing/column/beam/slab concrete, lintel,
