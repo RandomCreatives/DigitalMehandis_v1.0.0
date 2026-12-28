@@ -171,12 +171,110 @@ hierarchy; extraction with human check) and adds two requirements
 candidates beyond the proof ladder:
 
 - **Lifecycle re-takeoff:** takeoff recurs at bid → execution → change
-  orders/variations → final reconciliation. *Candidate (later stage):*
-  versioned `TakeoffLine`s; a drawing revision flags affected lines (via
-  per-line provenance) for re-adjudication instead of silent staleness.
-  Open QS question: current variations practice + change tracking.
+  orders/variations → final reconciliation. *Mechanic (QS-confirmed
+  2026-12-28):* variations are processed **by having the drawing in the
+  system** — drawing sets are versioned (never overwritten); because every
+  `TakeoffLine` carries provenance (sheet + label), a new revision is
+  **label-diffed** (marks changed/added/removed, sizes, counts) and only
+  affected lines flag for re-adjudication; quantities recompute live and
+  the delta (add/omit) shows explicitly. Caveats: zero-touch diff needs
+  the Step-6 label parser (until then QS marks changed sheets and the
+  diff step is QS-assisted); renamed marks degrade the diff to
+  sheet-level; geometry-only changes with unchanged labels still need QS
+  sheet review. *Candidate (later stage):* versioned `TakeoffLine`s.
+- **Downstream scheduling:** the grand schedule (Primavera / MS Project —
+  external master schedulers, DM feeds them coded quantities via
+  WBS/activity-code export, does not schedule itself) decomposes into
+  executable day/week/month tasks. Takeoff quantities ÷ crew outputs give
+  durations; per-level/per-element differentiation (§9) makes one typical
+  floor one repeating weekly work package; progress is measured as
+  quantities executed against BOQ lines (later stage: per-line progress
+  fields), and variation deltas revise affected activities.
 - **Historical benchmarking:** past takeoffs benchmark new ones. DM seed =
   Oracle Sets 1–4 + AA-DC 2019-Q1; the §6 proof ladder is the disciplined
   form, QS-confirmed office settings (covers, rounding, working space)
   the forward form.
+
+## 9. Project structure — Substructure / Superstructure (QS-confirmed 2026-12-28)
+
+A project is seen, in both QTO and BOQ, as **A · Substructure** and
+**B · Superstructure** — the same path end-to-end (drawing → element →
+quantity → price), giving the whole-project picture and the practical
+link between drawings and the elements they point to. Every takeoff
+line, abstract item, BOQ line and BBS row carries its **A/B key from
+birth**; completeness is checked per half and per section.
+
+### 9.1 Section taxonomy (stable codes, presence flags)
+
+| Code | Section | Notes |
+|---|---|---|
+| A1 | Earthwork | BaTCoDA §02 |
+| A2 | Stone Masonry | below grade |
+| A3 | Concrete Work | bundles concrete + formwork + steel (§031/032/033) |
+| B1 | Concrete Work | same bundle, per level above GF |
+| B2 | Blockwork | |
+| B3 | *(reserved slot)* | skipped in QS template summaries (Sets 3–4 B-numbering gaps at 3 and 8); meaning QS-to-confirm |
+| B4 | Carpentry & Joinery | **sometimes calculated separately** — per-project `separate|grouped` setting |
+| B5 | Metal Work | |
+| B6 | Finishing Work | plaster + floor/wall finishes |
+| B7 | Glazing Work | |
+| B8 | *(reserved slot)* | as B3 |
+| B9 | Painting Work | |
+| B10 | Electrical Installation | |
+| B11 | Sanitary Installation | |
+| B12 | Mechanical Installation | **only if present** (elevator / mechanical system); absence recorded, never silent |
+
+Codes are permanent identities independent of display numbering;
+sections appear in this order in QTO, abstract, BOQ and Summary
+("Total carried to summary" per section → Subtotal A + Subtotal B →
+VAT → Grand).
+
+### 9.2 The A/B boundary — level cut + grade-beam hinge
+
+- **Level ≤ ground floor → Sub:** the basement floor system — BFB
+  (basement floor beams), basement slab, basement columns, basement
+  stair, lift-shaft shear wall below GF — sits in A3 (corroborated by
+  Sets 3–4 takeoff blocks, e.g. columns `−3.72 → +0.00`).
+- **Grade beam = last element of Substructure / first of
+  Superstructure, calculated under Sub.** It is the explicit hinge:
+  quantities below-and-including it close Subtotal A; the first typical
+  floor opens Subtotal B (corroborated: grade-beam formwork inside the
+  substructure block, Set 3).
+- **Above GF → Super**, per typical floor (see §9.3). A continuous
+  element crossing GF (lift shaft) is split at GF level between halves.
+
+### 9.3 Repetition — typical floors
+
+Elements repeat by story (columns, beams, slabs, stairs, shear walls):
+
+- Identical repetition → one line-group with a **visible repetition
+  factor** (`typical floor ×N`); corroborated multipliers: B+G+7 → ×8
+  floors above basement, B+G+M+7 → ×9 (Sets 3–4).
+- Any change up the height (size steps down, spacing changes) **ends
+  the typical group** — separate differentiated lines per level range.
+  (BBS sheets evidence level-range sections, e.g. `COLUMN b/n …`;
+  QS-confirmed grouping style still to nail down.)
+- Roof/terrace is never silently typical — own lines.
+- Level is a first-class field (`level_from → level_to`, typical group,
+  floors count) — also what scheduling (§8) consumes: one typical floor
+  = one repeating weekly work package.
+
+### 9.4 BBS roll-up
+
+Bar schedules are calculated on **separate BBS sheet(s)** with their own
+Sub/Super sections, but roll up into the **steel sub-items of Concrete
+Work** (A3/B1) — same for columns/beams by level. BBS rows carry the
+same A/B + section + mark + level-range keys, so per-half steel totals
+(dia buckets, kg) land on the correct BOQ steel lines and orphaned BBS
+sections flag per half (Set 1 rows 108–171; Sets 3–4 orphaned SUB sheets).
+
+### 9.5 Nested keys on every line
+
+```text
+Project
+└─ A Sub / B Super                 ← level ≤ GF; grade beam = last A element (§9.2)
+   └─ Section A1…A3 / B1…B12       ← Concrete Work bundles concrete+formwork+steel (§9.4)
+      └─ Element block             ← mark × level-range (typical floor ×N, split on change)
+         └─ Takeoff lines          ← timising · dims (considerations) · squaring · description/clause
+```
 
