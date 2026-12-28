@@ -367,6 +367,9 @@ Summary (A, B → Total A+B → +15% VAT → Grand Total)
 ## 8. Open questions for QS confirmation
 
 1. **Working space — spec answered, practice to confirm:** BaTCoDA primary source (verified 2026-12-28) mandates **250 mm/side** for pit/trench (§023134) and caps bulk working space at 500 mm/side (§023133). Remaining check: do your takeoff sheets use 250 mm? (Compare pit dims vs footing sizes in `BOQ.xlsm`.)
+*Evidence 2026-12-28 (CAD test 004 takeoff): bulk working space **0.5 m/side**
+applied via CAD offset area (130.62 → 247.16 m²) — practice matches the
+§023133 cap; pit 250 mm practice still unconfirmed (that pit block is zeroed).* 
 2. **PCC thickness** used locally: always 150 mm, or varies 100–150?
 3. **Lintel bearing:** 230 mm/side locally, or per ET spec/detail?
 4. **Concrete covers** per member — **partially answered:** beam cover **30 mm

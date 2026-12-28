@@ -152,5 +152,9 @@ the AR↔ST trace is a row in each affected topic, never implicit.
   `KB_TASK_DEFINITIONS.md` §7 (incl. Masonry A.3 and BBS linkage anomalies).
 - **Set 2 — Ambaye (CAD test 003):** earthwork staging, mat foundation,
   per-element concrete/formwork/BBS; targets in `CAD_TEST_003_EVALUATION.md`.
+- **Set 3 — Yordanos B+G+M+7 (CAD test 004):** 2nd mat foundation; bulk
+  stages with 0.5 m/side working space; anomaly fixtures (duplicate links,
+  orphaned BBS, zeroed pit block); targets/cautions in
+  `docs/CAD_TEST_004_EVALUATION.md`. Workbook-side only (single AC1021 ST DWG).
 - Each completed source-map row is proven against its oracle set (§5 rule 5)
   before the next topic starts.
