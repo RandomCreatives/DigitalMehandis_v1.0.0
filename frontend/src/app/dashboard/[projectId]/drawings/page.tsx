@@ -79,6 +79,10 @@ export default function DrawingsPage() {
   const filesRef = useRef<Map<string, File>>(new Map());
   const runnerActiveRef = useRef(false);
   const [category, setCategory] = useState<DrawingCategory>("ARCHITECTURAL");
+  // Feedback for drops that the dropzone rejects (no file-type match) or that
+  // onDrop filters out. Without this, a rejected drop is completely silent —
+  // the user drags a file in and sees nothing happen.
+  const [dropError, setDropError] = useState<string | null>(null);
   const [viewer, setViewer] = useState<ViewerState | null>(null);
   const [cadViewer, setCadViewer] = useState<{ drawingId: string; drawingName: string } | null>(null);
   const [dwgTarget, setDwgTarget] = useState<{ drawingId: string; drawingName: string } | null>(null);
@@ -313,13 +317,19 @@ export default function DrawingsPage() {
   const pendingDialogFiles = useRef<File[]>([]);
 
   const onDrop = useCallback(async (files: File[]) => {
+    setDropError(null);
     // AR/ST uploads ask what the QS prepared first (Dev Concepts dialogue).
     if (category === "ARCHITECTURAL" || category === "STRUCTURAL") {
       const accepted = files.filter((f) => {
         const name = f.name.toLowerCase();
         return name.endsWith(".pdf") || name.endsWith(".dxf") || name.endsWith(".dwg");
       });
-      if (accepted.length === 0) return;
+      if (accepted.length === 0) {
+        setDropError(
+          `"${files[0]?.name ?? "the file"}" is not a supported drawing type. Please drop a PDF, DXF, or DWG file.`
+        );
+        return;
+      }
       pendingDialogFiles.current = [...pendingDialogFiles.current, ...accepted];
       if (!dialogOpen) {
         openDialogForFile(accepted[0]);
@@ -368,6 +378,19 @@ export default function DrawingsPage() {
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
+    // react-dropzone fires onDropRejected for any file that fails the
+    // accept match (e.g. an unsupported MIME type). Without a handler
+    // here the rejection is completely silent — drag a file in and
+    // nothing appears to happen. Show a clear message instead.
+    onDropRejected: (rejected) => {
+      const first = rejected[0];
+      const reason =
+        first?.errors?.[0]?.message ??
+        "This file type isn't supported by the drop zone.";
+      setDropError(
+        `Could not accept "${first?.file?.name ?? "the file"}". ${reason} — please drop a PDF, DXF, or DWG file.`
+      );
+    },
     accept: { "application/pdf": [".pdf"], "image/vnd.dxf": [".dxf"], "application/octet-stream": [".dwg"] },
   });
 
@@ -616,6 +639,19 @@ export default function DrawingsPage() {
               </p>
               <p className="text-on-surface-variant text-sm mt-1">Max 100MB per file · PDF, DXF, DWG (Beta) — uploads queue in order and can be stopped anytime</p>
             </div>
+            {dropError && (
+              <div className="flex items-center gap-2 rounded-lg border border-error/40 bg-error/10 px-3 py-2 text-sm text-error">
+                <span className="font-medium">{dropError}</span>
+                <button
+                  type="button"
+                  onClick={() => setDropError(null)}
+                  className="ml-auto btn-ghost py-0.5 px-1.5 text-error"
+                  aria-label="Dismiss"
+                >
+                  <X size={13} />
+                </button>
+              </div>
+            )}
             {uploads.length > 0 && (
               <div className="space-y-2">
                 {hasActiveUpload && (
