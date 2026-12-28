@@ -33,6 +33,7 @@ export default function SuggestionsPage() {
   const [promoteReport, setPromoteReport] = useState<any>(null);
   const [abstractItems, setAbstractItems] = useState<any[] | null>(null);
   const [abstractFlags, setAbstractFlags] = useState<any[]>([]);
+  const [boqReport, setBoqReport] = useState<any>(null);
 
   async function load() {
     setLoading(true);
@@ -95,6 +96,13 @@ export default function SuggestionsPage() {
     }
   }
 
+  async function generateBoqFromAbstract() {
+    const { data } = await api.post(`/projects/${projectId}/federation/boq-from-abstract`, {
+      auto_match_rates: true,
+    });
+    setBoqReport(data);
+  }
+
   return (
     <div className="p-6 space-y-6">
       <div className="flex items-center justify-between">
@@ -123,15 +131,37 @@ export default function SuggestionsPage() {
               into federated quantities, then shows the abstracted totals. Safe to re-run.
             </p>
           </div>
-          <button onClick={promoteAndAbstract} disabled={promoting} className="btn-primary py-2">
-            {promoting ? "Promoting…" : "Promote approved → Abstract"}
-          </button>
+          <div className="flex items-center gap-2">
+            <button onClick={promoteAndAbstract} disabled={promoting} className="btn-primary py-2">
+              {promoting ? "Promoting…" : "Promote approved → Abstract"}
+            </button>
+            <button onClick={generateBoqFromAbstract} className="btn-ghost py-2">
+              Generate BOQ from abstract
+            </button>
+          </div>
         </div>
         {promoteReport && (
           <p className="text-xs text-on-surface-variant">
             Created {promoteReport.created} · Updated {promoteReport.updated} · Skipped {promoteReport.skipped?.length ?? 0}
             {promoteReport.skipped?.length > 0 && (
               <span className="text-error"> — {promoteReport.skipped.map((s: any) => `${s.pool}:${s.reason}`).join("; ")}</span>
+            )}
+          </p>
+        )}
+        {promoteReport && promoteReport.created === 0 && promoteReport.updated === 0 && (
+          <p className="text-xs text-on-surface-variant">
+            Nothing approved to promote yet. Next steps for an uploaded drawing:
+            DXF files are analyzed automatically — classify its layers on the
+            Calibration page, process it to suggestions, then approve them above.
+            DWG files are view-only for now (server extraction awaits the DWG parser),
+            so they produce no suggestions to promote.
+          </p>
+        )}
+        {boqReport && (
+          <p className="text-xs text-on-surface-variant">
+            BOQ items created: {boqReport.created}
+            {boqReport.unmatched?.length > 0 && (
+              <span className="text-error"> · Unmatched rates (QS to price): {boqReport.unmatched.map((u: any) => u.description).join("; ")}</span>
             )}
           </p>
         )}

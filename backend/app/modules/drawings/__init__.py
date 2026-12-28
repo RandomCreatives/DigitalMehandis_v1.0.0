@@ -138,6 +138,23 @@ async def list_drawings(project_id: UUID, user: User = Depends(get_current_user)
     result = await db.execute(select(Drawing).where(Drawing.project_id == project_id).order_by(Drawing.uploaded_at.desc()))
     return result.scalars().all()
 
+@router.delete("/projects/{project_id}/drawings/{drawing_id}")
+async def delete_drawing(project_id: UUID, drawing_id: UUID, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Delete an uploaded drawing.
+
+    Child rows cascade at DB level (DXF layers/blocks/entities, quantity
+    suggestions, revisions, analysis jobs); Suggested/Federated quantities
+    keep their history with drawing_id set NULL by FK.
+    """
+    await _get_project(project_id, user, db)
+    result = await db.execute(select(Drawing).where(Drawing.id == drawing_id, Drawing.project_id == project_id))
+    drawing = result.scalar_one_or_none()
+    if not drawing: raise HTTPException(404, "Drawing not found")
+    filename = drawing.filename
+    await db.delete(drawing)
+    await db.commit()
+    return {"message": f"Drawing '{filename}' deleted"}
+
 @router.get("/projects/{project_id}/drawings/{drawing_id}/layers", response_model=list[DXFLayerOut])
 async def get_drawing_layers(project_id: UUID, drawing_id: UUID, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     await _get_project(project_id, user, db)
