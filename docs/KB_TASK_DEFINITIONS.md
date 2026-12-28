@@ -302,8 +302,12 @@ original workflow sketch's Output box.
 
 | Constant | Value | Source | Status |
 |---|---|---|---|
-| Working space — excavation (pit/trench/bulk) | 250 mm/side | `ET` BaTCoDA | Adopt; confirm vs office (§8 Q1) |
-| Working space — site clearance | 1 m/side; strip 20–30 cm | `ET` | Adopt |
+| Working space — excavation (pit/trench) | 250 mm/side | `ET` BaTCoDA §023134 | Adopt — **primary-source verified** 2026-12-28; office-practice check remains (§8 Q1) |
+| Working space — bulk excavation (no drawn limits) | footprint + foundation working space; **cap 500 mm/side** | `ET` BaTCoDA §023133 | Adopt (primary-source verified) |
+| Excavation measurement stages | successive **1500 mm** stages from starting level | `ET` BaTCoDA §023132 | Adopt — aligns 1:1 with AA-DC depth bands |
+| No-deduction threshold | voids/openings **≤0.25 m² not deducted** | `ET` BaTCoDA §03154 (concrete), §03254 (formwork), §0465 (masonry) | Adopt; plaster practice QS-check (§8 Q8) |
+| Disposal (cart away) identity | excavation void − backfill − stockpiled/reused | `ET` BaTCoDA §02315 | Adopt (primary-source verified) |
+| Site clearance / topsoil | clearance **by area** incl. trees ≤80 mm ⌀ (§023121); topsoil strip **200–300 mm** (§023131) | `ET` BaTCoDA | Adopt (primary-source verified); supersedes earlier CEng-summary '1 m/side' for bulk (cap 500 mm) |
 | Working space — course (Indian) | 75 mm/side | `IN` | Superseded by ET for DM |
 | PCC thickness | 150 mm (range 100–150) | `IN` | TBD-LOCAL Q2 |
 | PCC grade | C-5 lean | `ET` | Adopt |
@@ -357,9 +361,7 @@ Summary (A, B → Total A+B → +15% VAT → Grand Total)
 
 ## 8. Open questions for QS confirmation
 
-1. **Working space in local practice:** BaTCoDA says 250 mm — do your takeoff sheets
-   use 250 mm, or the 75 mm the Indian course teaches? (Your Take off Sheet strips
-   will answer this — check pit excavation dims vs footing sizes.)
+1. **Working space — spec answered, practice to confirm:** BaTCoDA primary source (verified 2026-12-28) mandates **250 mm/side** for pit/trench (§023134) and caps bulk working space at 500 mm/side (§023133). Remaining check: do your takeoff sheets use 250 mm? (Compare pit dims vs footing sizes in `BOQ.xlsm`.)
 2. **PCC thickness** used locally: always 150 mm, or varies 100–150?
 3. **Lintel bearing:** 230 mm/side locally, or per ET spec/detail?
 4. **Concrete covers** per member in ET practice (50/40/25/15?) — confirm against
