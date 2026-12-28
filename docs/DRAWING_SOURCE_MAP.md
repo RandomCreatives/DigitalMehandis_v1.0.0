@@ -63,6 +63,10 @@ INSUNITS=4 mm, 8,372 model entities, 60 layers, layouts `Layout1`,
   vs `NGL`, floor levels). Frustum etc. per KB formulas.
 - **Provenance** — every value keeps: sheet identifier + layer/entity +
   clause + formula. A value without provenance does not enter a BOQ.
+- **Label graph** — marks link plan → detail → section (`BFB-1` → cut `1` →
+  `Sec. 1-1` → `ST-01`); grid bubbles index every element; mesh/bar/stirrup
+  callouts (`Ø8/200`, `3Ø14 L=…`) are TEXT read at the back. Element
+  templates ET-01…ET-04: `docs/ELEMENT_LABEL_TEMPLATES.md`.
 
 ## 3. Topic: Earthwork & Excavation (BaTCoDA §02) — complete source map
 
@@ -109,9 +113,9 @@ See `docs/CAD_TEST_003_EVALUATION.md` for the full target table.
 
 | Topic | Source sheet(s) | BaTCoDA unit rule | Status |
 |---|---|---|---|
-| Cast-in-place concrete | ST foundation/framing plans + sections | §03153 by volume (ribbed slabs by area, thickness stated); §03154 voids ≤0.25 m² no deduction | stub |
-| Formwork | Same ST sheets | §03253 net contact area; differentials §03252 | stub |
-| Reinforcement | ST detailing + bar schedule | §0334 net weight; laps only if drawn/scheduled | stub |
+| Cast-in-place concrete | ST foundation/framing plans + sections | §03153 by volume (ribbed slabs by area, thickness stated); §03154 voids ≤0.25 m² no deduction | templates ET-01/02/03 (`ELEMENT_LABEL_TEMPLATES.md`) — proof at Steps 2–3 |
+| Formwork | Same ST sheets | §03253 net contact area; differentials §03252 | templates ET-02/03 — proof at Step 2 |
+| Reinforcement | ST detailing + bar schedule | §0334 net weight; laps only if drawn/scheduled | templates ET-02 (mesh + cover), ET-03 (zones), ET-04 (section/stirrup) — proof at Step 3 |
 | Masonry | AR plans (lengths/thickness) + ST below-grade walls | §0464 by area specifying thickness (stone by volume); below/above grade split §0411/0412; §0465 openings ≤0.25 m² no deduction | stub |
 | Plaster & pointing | AR plans/elevations, per surface | by area identified by surface material; backing vs final coat separate (§111) | stub |
 | Floor & wall finishes | AR plans; stairs from ST/AR sections | §1125 by area specifying material/size/thickness; skirting by length | stub |
