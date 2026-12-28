@@ -28,6 +28,11 @@ export default function SuggestionsPage() {
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  // Stage A: promotion -> abstracting (unified pools, idempotent)
+  const [promoting, setPromoting] = useState(false);
+  const [promoteReport, setPromoteReport] = useState<any>(null);
+  const [abstractItems, setAbstractItems] = useState<any[] | null>(null);
+  const [abstractFlags, setAbstractFlags] = useState<any[]>([]);
 
   async function load() {
     setLoading(true);
@@ -77,6 +82,19 @@ export default function SuggestionsPage() {
     setSelected(new Set());
   }
 
+  async function promoteAndAbstract() {
+    setPromoting(true);
+    try {
+      const { data: report } = await api.post(`/projects/${projectId}/federation/promote`);
+      setPromoteReport(report);
+      const { data: abstract } = await api.get(`/projects/${projectId}/federation/abstract`);
+      setAbstractItems(abstract.items ?? []);
+      setAbstractFlags(abstract.flags ?? []);
+    } finally {
+      setPromoting(false);
+    }
+  }
+
   return (
     <div className="p-6 space-y-6">
       <div className="flex items-center justify-between">
@@ -92,6 +110,52 @@ export default function SuggestionsPage() {
           )}
           <button onClick={load} className="btn-ghost text-xs">Refresh</button>
         </div>
+      </div>
+
+      <div className="panel p-4 space-y-3">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="font-semibold text-on-surface flex items-center gap-2">
+              <Layers size={16} /> Stage A — Promote &amp; Abstract
+            </h3>
+            <p className="text-xs text-on-surface-variant">
+              Promotes QS-approved quantities from both pools (measurements/BBS + extraction)
+              into federated quantities, then shows the abstracted totals. Safe to re-run.
+            </p>
+          </div>
+          <button onClick={promoteAndAbstract} disabled={promoting} className="btn-primary py-2">
+            {promoting ? "Promoting…" : "Promote approved → Abstract"}
+          </button>
+        </div>
+        {promoteReport && (
+          <p className="text-xs text-on-surface-variant">
+            Created {promoteReport.created} · Updated {promoteReport.updated} · Skipped {promoteReport.skipped?.length ?? 0}
+            {promoteReport.skipped?.length > 0 && (
+              <span className="text-error"> — {promoteReport.skipped.map((s: any) => `${s.pool}:${s.reason}`).join("; ")}</span>
+            )}
+          </p>
+        )}
+        {abstractFlags.length > 0 && (
+          <p className="text-xs text-error">
+            {abstractFlags.map((f: any) => `${f.code}: ${f.detail}`).join("; ")}
+          </p>
+        )}
+        {abstractItems && abstractItems.length > 0 && (
+          <table className="data-table">
+            <thead>
+              <tr><th>Section</th><th>Category</th><th>Description</th><th className="num">Abstract Qty</th><th>Unit</th><th className="num">Sources</th></tr>
+            </thead>
+            <tbody>
+              {abstractItems.map((g: any) => (
+                <tr key={g.item_key}>
+                  <td>{g.section}</td><td>{g.category}</td><td>{g.description}</td>
+                  <td className="num font-mono font-bold">{g.total_quantity}</td>
+                  <td>{g.unit}</td><td className="num">{g.source_count}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </div>
 
       {loading ? (

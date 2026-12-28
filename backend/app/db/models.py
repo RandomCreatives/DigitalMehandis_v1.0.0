@@ -216,6 +216,13 @@ class FederatedQuantity(Base):
     project_id: Mapped[uuid.UUID] = mapped_column(GUID(), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False)
     drawing_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), ForeignKey("drawings.id", ondelete="SET NULL"), nullable=True)
     suggested_quantity_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), ForeignKey("suggested_quantities.id", ondelete="SET NULL"), nullable=True)
+    # Stage A unified promotion provenance (2026-12-28): which review pool
+    # the row came from + its immutable source reference, so promotion is
+    # idempotent and every federated row traces to its QS-approved origin.
+    quantity_suggestion_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), ForeignKey("quantity_suggestions.id", ondelete="SET NULL"), nullable=True)
+    source_pool: Mapped[str | None] = mapped_column(String(30))  # suggested | quantity_suggestion
+    source_ref: Mapped[str | None] = mapped_column(String(64))   # str(source row id)
+    item_key: Mapped[str | None] = mapped_column(String(150))    # abstracting group key
 
     discipline: Mapped[str] = mapped_column(String(50), nullable=False)
     element_category: Mapped[str] = mapped_column(String(100), nullable=False)
