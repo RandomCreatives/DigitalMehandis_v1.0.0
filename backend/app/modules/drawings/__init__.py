@@ -30,6 +30,7 @@ from app.utils.file_handler import save_upload, delete_file, _count_pdf_pages
 from app.utils.dxf_svg import build_dxf_svg
 from app.services.extraction_service import ExtractionService
 from app.services.conversion_service import ConversionService
+from app.services.dwg_converter_service import DwgConverterService, DwgConversionError
 from app.services.bbs_extraction_service import BBSExtractionService
 from app.services.revision_service import RevisionService
 
@@ -65,12 +66,73 @@ def _materialize_drawing_file(drawing: Drawing) -> str | None:
         return str(path)
     return None
 
+async def _ensure_dwg_converted(drawing: Drawing, db) -> str:
+    """Convert a DWG to DXF (GNU libredwg) and persist the outcome.
+
+    Reuses the DXF from a previous conversion when it is still on disk,
+    so manual ``/process`` re-runs do not convert again. Raises
+    ``DwgConversionError`` on failure after recording it on the drawing.
+    """
+    effective = _materialize_drawing_file(drawing)
+    if not effective:
+        raise DwgConversionError(
+            "DWG bytes are not available on disk for conversion. "
+            "The upload may be on an ephemeral filesystem; re-upload the file."
+        )
+
+    # Reuse a previous conversion if the DXF is still around.
+    if drawing.converted_dxf_path and Path(drawing.converted_dxf_path).exists():
+        drawing.conversion_status = "converted"
+        drawing.conversion_error = None
+        await db.commit()
+        return drawing.converted_dxf_path
+
+    dxf_path = DwgConverterService.default_output_path(effective)
+    result = DwgConverterService.convert(effective, output_path=dxf_path)
+
+    drawing.converted_dxf_path = result.dxf_path
+    drawing.conversion_status = "converted"
+    drawing.conversion_error = None
+    await db.commit()
+    return result.dxf_path
+
+
+async def _process_dwg_drawing(project_id: UUID, drawing_id: UUID, file_path: str, discipline: str):
+    """DWG upload pipeline: convert DWG→DXF, then run the DXF extraction.
+
+    The converted DXF goes through the exact same path as a DXF upload —
+    entity extraction, classification and the metadata-aware ConversionService
+    takeoff — so DWG users get auto-quantities with zero extra logic.
+    """
+    async with get_session_local()() as db:
+        try:
+            stored = await db.get(Drawing, drawing_id)
+            if stored is None:
+                print(f"DWG processing skipped: drawing {drawing_id} not found")
+                return
+            try:
+                dxf_path = await _ensure_dwg_converted(stored, db)
+            except DwgConversionError as e:
+                stored.conversion_status = "failed"
+                stored.conversion_error = e.message
+                await db.commit()
+                print(f"DWG→DXF conversion failed for drawing {drawing_id}: {e.message}")
+                return
+            await ExtractionService.extract_from_drawing(
+                project_id=project_id,
+                drawing_id=drawing_id,
+                file_path=dxf_path,
+                discipline=discipline,
+                is_dxf=True,
+                db=db,
+            )
+        except Exception as e:
+            print(f"DWG background task failed: {e}")
+
+
 async def process_drawing_task(project_id: UUID, drawing_id: UUID, file_path: str, discipline: str, is_dxf: bool, is_dwg: bool = False):
     if is_dwg:
-        # DWG is stored only for now: the MLightCAD prototype viewer parses
-        # it in the browser (KB-W16). Server-side entity extraction for DWG
-        # awaits the converter-worker spike (KB-W10/W17/W19).
-        print(f"DWG stored without server extraction: drawing {drawing_id}")
+        await _process_dwg_drawing(project_id, drawing_id, file_path, discipline)
         return
     async with get_session_local()() as db:
         try:
@@ -456,6 +518,27 @@ async def process_drawing_to_suggestions(
     db: AsyncSession = Depends(get_db)
 ):
     await _get_project(project_id, user, db)
+    drawing = await db.get(Drawing, drawing_id)
+
+    if drawing is not None and (drawing.filename or "").lower().endswith(".dwg"):
+        # DWG re-processing: convert to DXF first (reusing a previous
+        # conversion when possible), then run the full DXF pipeline —
+        # extraction, classification and metadata-aware takeoff.
+        try:
+            dxf_path = await _ensure_dwg_converted(drawing, db)
+        except DwgConversionError as e:
+            raise HTTPException(status_code=422, detail=e.message) from None
+        result = await ExtractionService.extract_from_drawing(
+            project_id=project_id,
+            drawing_id=drawing_id,
+            file_path=dxf_path,
+            discipline="ARCHITECTURAL",
+            is_dxf=True,
+            db=db,
+        )
+        count = result.get("suggestions_count", 0)
+        return {"message": f"DWG converted to DXF and processed: {count} suggestions generated.", "count": count}
+
     multipliers = payload.model_dump()
     count = await ConversionService.process_drawing_to_suggestions(project_id, drawing_id, db, multipliers)
     return {"message": f"Successfully generated {count} suggestions.", "count": count}
@@ -617,12 +700,20 @@ async def get_analysis_status(project_id: UUID, drawing_id: UUID, user: User = D
     await _get_project(project_id, user, db)
     result = await db.execute(select(DXFAnalysisJob).where(DXFAnalysisJob.drawing_id == drawing_id).order_by(DXFAnalysisJob.created_at.desc()).limit(1))
     job = result.scalar_one_or_none()
-    if not job: return {"status": "NOT_STARTED"}
+    drawing_row = await db.get(Drawing, drawing_id)
+    if not job:
+        return {
+            "status": "NOT_STARTED",
+            "conversion_status": getattr(drawing_row, "conversion_status", None),
+            "conversion_error": getattr(drawing_row, "conversion_error", None),
+        }
     return {
         "status": job.status,
         "entities_found": job.entities_found,
         "layers_found": job.layers_found,
-        "suggestions_generated": job.suggestions_generated
+        "suggestions_generated": job.suggestions_generated,
+        "conversion_status": drawing_row.conversion_status,
+        "conversion_error": drawing_row.conversion_error,
     }
 
 # Add templates router
