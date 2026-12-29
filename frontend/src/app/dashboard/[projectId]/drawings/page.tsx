@@ -43,11 +43,12 @@ const CATEGORY_OPTIONS: { value: DrawingCategory; label: string; disabled: boole
   { value: "SANITARY", label: "SANITARY (not yet supported)", disabled: true },
 ];
 
-// Ordered upload wizard — the order is always Choose → Configure → Upload.
-const UPLOAD_STEPS: { id: "choose" | "configure" | "upload"; label: string }[] = [
+// Ordered upload wizard — Choose → Upload → Define Parameter → Import & Extract.
+const UPLOAD_STEPS: { id: "choose" | "upload" | "parameter" | "extract"; label: string }[] = [
   { id: "choose", label: "Choose" },
-  { id: "configure", label: "Configure" },
-  { id: "upload", label: "Upload & Extract" },
+  { id: "upload", label: "Upload" },
+  { id: "parameter", label: "Define Parameter" },
+  { id: "extract", label: "Import & Extract" },
 ];
 
 // Platform function bodies are capped (Vercel: 4.5 MB). Files larger than
@@ -85,15 +86,21 @@ export default function DrawingsPage() {
   const uploadsRef = useRef<UploadItem[]>([]);
   const filesRef = useRef<Map<string, File>>(new Map());
   const runnerActiveRef = useRef(false);
-  const [category, setCategory] = useState<DrawingCategory>("ARCHITECTURAL");
-  // Ordered upload flow (wizard): 1) Choose AR/ST → 2) Configure the drawing
-  // (Dev Concepts dialogue) → 3) Upload the file and extract. A file dropped
-  // before configuration is done is held and uploads once configuration finishes,
-  // so the order is always choose → configure → upload.
-  const [step, setStep] = useState<"choose" | "configure" | "upload">("choose");
-  // Drawing parameters captured at the Configure step — attached to every file
-  // uploaded at the Upload step. Replaces the old pendingMetadata stash.
-  const [configuredMetadata, setConfiguredMetadata] = useState<Record<string, unknown> | null>(null);
+  // Key of the UploadItem currently being guided through the wizard (step 2).
+  // When its upload completes, the wizard advances to the Define Parameter step.
+  const activeUploadKeyRef = useRef<string | null>(null);
+  // Category is unset until the user explicitly chooses AR or ST at step 1 —
+  // the choose step gates the upload (a drop before choosing is rejected).
+  const [category, setCategory] = useState<DrawingCategory | null>(null);
+  // Ordered upload flow (wizard): 1) Choose AR/ST → 2) Upload the file →
+  // 3) Define parameters (Dev Concepts dialogue) → 4) Import & Extract.
+  const [step, setStep] = useState<"choose" | "upload" | "parameter" | "extract">("choose");
+  // The drawing currently being guided through the wizard (uploaded at step
+  // 2), the parameters defined for it (step 3), and the extract result (step 4).
+  const [activeDrawingId, setActiveDrawingId] = useState<string | null>(null);
+  const [activeMetadata, setActiveMetadata] = useState<Record<string, unknown> | null>(null);
+  const [extractResult, setExtractResult] = useState<{ suggestions_count: number; entities: number } | null>(null);
+  const [extracting, setExtracting] = useState(false);
   // Feedback for drops that the dropzone rejects (no file-type match) or that
   // onDrop filters out. Without this, a rejected drop is completely silent —
   // the user drags a file in and sees nothing happen.
@@ -134,47 +141,6 @@ export default function DrawingsPage() {
     });
   }
 
-  async function pollProcessing(key: string, drawingId: string) {
-    for (let attempt = 0; attempt < 40; attempt++) {
-      await new Promise((r) => setTimeout(r, 3000));
-      if (!uploadsRef.current.some((u) => u.key === key)) return; // dismissed
-      try {
-        const { data } = await api.get(
-          `/projects/${projectId}/drawings/${drawingId}/analysis-status`
-        );
-        if (data.conversion_status === "failed") {
-          // DWG→DXF conversion failed (e.g. DWG R2021 unsupported, converter
-          // missing). The file is stored and viewable; surface the reason.
-          patchUpload(key, {
-            status: "error",
-            error: data.conversion_error || "DWG→DXF conversion failed. The file is stored — you can open it in the viewer.",
-          });
-          return;
-        }
-        if (data.status === "COMPLETED") {
-          patchUpload(key, {
-            status: "done",
-            detail: `${data.entities_found ?? 0} entities · ${data.suggestions_generated ?? 0} suggestions generated`,
-          });
-          return;
-        }
-        if (data.status === "FAILED") {
-          patchUpload(key, {
-            status: "error",
-            error: "Data processing failed — the file is stored. You can open it in the viewer or upload again.",
-          });
-          return;
-        }
-      } catch {
-        /* transient — keep waiting */
-      }
-    }
-    patchUpload(key, {
-      status: "done",
-      detail: "Still processing in the background — suggestions will appear shortly.",
-    });
-  }
-
   async function uploadOne(item: UploadItem) {
     const file = filesRef.current.get(item.key);
     if (!file) {
@@ -184,11 +150,12 @@ export default function DrawingsPage() {
     const controller = new AbortController();
     patchUpload(item.key, { status: "uploading", progress: 0, controller });
     const isChunked = file.size > SINGLE_UPLOAD_MAX_MB * 1024 * 1024;
+    const cat = category ?? "ARCHITECTURAL";
     try {
       const { data } = isChunked
         ? await uploadChunked(file, item, controller)
         : await api.post(
-            `/projects/${projectId}/drawings/upload?category=${category}&discipline=${category}`,
+            `/projects/${projectId}/drawings/upload?category=${cat}&discipline=${cat}&auto_process=false`,
             buildFormData(file, item.metadata),
             {
               headers: { "Content-Type": "multipart/form-data" },
@@ -207,14 +174,17 @@ export default function DrawingsPage() {
       await load();
       if (!drawingId) {
         patchUpload(item.key, { status: "done", detail: "Uploaded — processing in the background" });
+      } else if (item.key === activeUploadKeyRef.current) {
+        // This is the wizard's active file: it is stored (not extracted yet).
+        // Move to the Define Parameter step; extraction happens at step 4.
+        activeUploadKeyRef.current = null;
+        setActiveDrawingId(drawingId);
+        setExtractResult(null);
+        setStep("parameter");
+        patchUpload(item.key, { status: "done", detail: "Uploaded — define parameters to extract" });
       } else {
-        // DXF and DWG both run the server-side extraction pipeline. DWG is
-        // first converted to DXF (GNU libredwg) before extraction.
-        patchUpload(item.key, {
-          status: "processing",
-          detail: item.ext === "dwg" ? "Converting DWG → DXF, then processing drawing data…" : "Processing drawing data…",
-        });
-        void pollProcessing(item.key, drawingId);
+        // Non-wizard upload: stored, awaiting a manual extract.
+        patchUpload(item.key, { status: "done", detail: "Uploaded — stored, ready to extract" });
       }
     } catch (err: any) {
       if (controller.signal.aborted || err?.code === "ERR_CANCELED") {
@@ -341,10 +311,6 @@ export default function DrawingsPage() {
     }
   }
 
-  // A file dropped before the drawing is configured is held here and uploads
-  // once the Configure step (Dev Concepts dialogue) is submitted.
-  const heldFile = useRef<File | null>(null);
-
   // Queue files for upload (duplicate-aware), attaching optional metadata.
   function enqueueFiles(files: File[], metadata?: Record<string, unknown>) {
     const newItems: UploadItem[] = [];
@@ -377,13 +343,14 @@ export default function DrawingsPage() {
         metadata,
       });
     }
-    if (newItems.length === 0) return;
+    if (newItems.length === 0) return [];
     // New files queue behind any in-flight upload (wait-by-default);
     // the current one can be cancelled from its row at any time.
     const next = [...uploadsRef.current, ...newItems];
     uploadsRef.current = next;
     setUploads(next);
     void runQueue();
+    return newItems.map((i) => i.key);
   }
 
   const onDrop = useCallback(
@@ -399,23 +366,33 @@ export default function DrawingsPage() {
         );
         return;
       }
-      // The upload happens only at step 3, after the drawing has been
-      // configured at step 2. If the user drops before that, hold the file
-      // and walk them to the Configure step.
-      if (step === "upload" && configuredMetadata) {
-        enqueueFiles(accepted, configuredMetadata);
+      // Gate: the choose step must come first. Reject any drop before the
+      // user has picked AR or ST.
+      if (!category) {
+        setDropError(
+          `Please choose AR or ST first — "${accepted[0].name}" was not uploaded.`
+        );
         return;
       }
-      heldFile.current = accepted[0];
-      setDropError(
-        `Holding "${accepted[0].name}" — finish configuring your drawing parameters first, then it will upload automatically.`
-      );
-      if (step !== "configure") setStep("configure");
-      setDialogFile(null);
-      setDialogOpen(true);
+      // Only the Upload step accepts a drop. At other steps, guide back.
+      if (step !== "upload") {
+        setDropError(
+          `Upload happens at step 2. Return to the "Upload" step to add "${accepted[0].name}".`
+        );
+        setStep("upload");
+        return;
+      }
+      // Step 2: store the file (auto_process=false). It is not extracted
+      // until Import & Extract at step 4.
+      const keys = enqueueFiles(accepted);
+      if (keys.length) {
+        activeUploadKeyRef.current = keys[0];
+        setActiveDrawingId(null);
+        setExtractResult(null);
+      }
       // eslint-disable-next-line react-hooks/exhaustive-deps
     },
-    [projectId, step, configuredMetadata, drawings]
+    [projectId, step, category, drawings]
   );
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
@@ -480,30 +457,58 @@ export default function DrawingsPage() {
     }
   }
 
-  // Dev Concepts dialogue submit (Configure step → Upload step): capture the
-  // parameters, advance the wizard, and upload any file that was held back.
-  function submitUploadDialog(metadata: UploadDialogPayload) {
-    const discipline =
-      category === "STRUCTURAL" ? "structural" : "architectural";
+  // Dev Concepts dialogue submit (Define Parameter step → Import & Extract):
+  // save the parameters on the drawing, then advance to the extract step.
+  async function submitUploadDialog(metadata: UploadDialogPayload) {
+    if (!activeDrawingId) {
+      setDialogOpen(false);
+      setStep("upload");
+      return;
+    }
+    const discipline = category === "STRUCTURAL" ? "structural" : "architectural";
     const full = { ...metadata, discipline } as Record<string, unknown>;
-    setConfiguredMetadata(full);
+    setActiveMetadata(full);
     setDialogOpen(false);
     setDialogFile(null);
-    setStep("upload");
     setDropError(null);
-    const held = heldFile.current;
-    if (held) {
-      heldFile.current = null;
-      enqueueFiles([held], full);
+    try {
+      await api.put(
+        `/projects/${projectId}/drawings/${activeDrawingId}/metadata`,
+        { upload_metadata: full }
+      );
+      setStep("extract");
+    } catch (err: any) {
+      setDropError(getApiErrorMessage(err, "Failed to save parameters. Please try again."));
     }
   }
 
   function cancelUploadDialog() {
-    heldFile.current = null;
     setDialogOpen(false);
     setDialogFile(null);
-    // Back to the Choose step so the user can re-pick a category.
-    setStep("choose");
+    // Back to the Define Parameter step (or Choose if nothing is active).
+    setStep(activeDrawingId ? "parameter" : "choose");
+  }
+
+  // Import & Extract (step 4): run the extraction pipeline on the drawing with
+  // the parameters defined at step 3. DWG is converted to DXF first.
+  async function runExtract() {
+    if (!activeDrawingId) return;
+    setExtracting(true);
+    setExtractResult(null);
+    setDropError(null);
+    try {
+      const { data } = await api.post(
+        `/projects/${projectId}/drawings/${activeDrawingId}/extract`
+      );
+      setExtractResult({
+        suggestions_count: data?.suggestions_count ?? 0,
+        entities: Object.keys(data?.entities ?? {}).length,
+      });
+    } catch (err: any) {
+      setDropError(getApiErrorMessage(err, "Extraction failed. The file is stored — you can try again."));
+    } finally {
+      setExtracting(false);
+    }
   }
 
   async function confirmDelete() {
@@ -609,54 +614,95 @@ export default function DrawingsPage() {
                 </div>
               ))}
             </div>
-            <div className="flex items-center gap-3">
-              <label className="text-xs font-semibold text-on-surface-variant uppercase tracking-wide">
-                Category
-              </label>
-              <select
-                className="input w-44"
-                value={category}
-                onChange={(e) => {
-                  const next = e.target.value as DrawingCategory;
-                  // Greyed-out categories cannot be selected.
-                  const opt = CATEGORY_OPTIONS.find((o) => o.value === next);
-                  if (!opt || opt.disabled) return;
-                  setCategory(next);
-                  // Step 1 → Step 2: choosing AR/ST opens the Configure
-                  // dialogue so the QS can tell the system what they are
-                  // preparing. Parameters are discipline-specific, so discard
-                  // any previously captured metadata for the old category.
-                  if (next === "ARCHITECTURAL" || next === "STRUCTURAL") {
+            {step === "choose" && (
+              <div className="space-y-2">
+                <p className="text-sm text-on-surface-variant">
+                  Choose the drawing discipline. You must pick AR or ST before you can upload.
+                </p>
+                <div className="flex gap-2">
+                  {CATEGORY_OPTIONS.filter((o) => !o.disabled).map((o) => (
+                    <button
+                      key={o.value}
+                      type="button"
+                      onClick={() => {
+                        setCategory(o.value);
+                        setStep("upload");
+                        setDropError(null);
+                      }}
+                      className={`py-2 px-5 rounded-lg text-sm font-medium border transition-colors ${
+                        category === o.value
+                          ? "bg-primary text-on-primary border-primary"
+                          : "bg-surface-container text-on-surface border-outline-variant hover:border-primary"
+                      }`}
+                    >
+                      {o.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {step === "upload" && (
+              <div
+                {...getRootProps()}
+                className={`border-2 border-dashed rounded-xl p-10 text-center cursor-pointer transition-colors
+                  ${isDragActive ? "border-accent bg-orange-50" : "border-outline-variant hover:border-primary"}`}
+              >
+                <input {...getInputProps()} />
+                <Upload size={32} className="mx-auto text-outline mb-3" />
+                <p className="text-on-surface font-medium">
+                  {isDragActive
+                    ? "Drop files here"
+                    : "Drag & drop your PDF / DXF / DWG file to upload"}
+                </p>
+                <p className="text-on-surface-variant text-sm mt-1">Max 100MB per file · PDF, DXF, DWG (Beta)</p>
+              </div>
+            )}
+            {step === "parameter" && (
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 text-sm">
+                  <span className="chip chip-draft">{category}</span>
+                  <span className="text-on-surface-variant">
+                    Define the drawing parameters — they shape the auto-quantities at extraction.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
                     setDialogFile(null);
                     setDialogOpen(true);
-                    setStep("configure");
-                    setConfiguredMetadata(null);
-                  }
-                }}
-              >
-                {CATEGORY_OPTIONS.map((o) => (
-                  <option key={o.value} value={o.value} disabled={o.disabled}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div
-              {...getRootProps()}
-              className={`border-2 border-dashed rounded-xl p-10 text-center cursor-pointer transition-colors
-                ${isDragActive ? "border-accent bg-orange-50" : "border-outline-variant hover:border-primary"}`}
-            >
-              <input {...getInputProps()} />
-              <Upload size={32} className="mx-auto text-outline mb-3" />
-              <p className="text-on-surface font-medium">
-                {isDragActive
-                  ? "Drop files here"
-                  : step === "upload"
-                    ? "Drag & drop your PDF / DXF / DWG file to upload & extract"
-                    : "Drop your file here — it will upload after you finish configuring"}
-              </p>
-              <p className="text-on-surface-variant text-sm mt-1">Max 100MB per file · PDF, DXF, DWG (Beta) — uploads queue in order and can be stopped anytime</p>
-            </div>
+                  }}
+                  className="btn-primary py-2 px-5"
+                >
+                  Define Parameter
+                </button>
+                {activeMetadata && (
+                  <p className="text-xs text-green-700">Parameters saved — ready to import &amp; extract.</p>
+                )}
+              </div>
+            )}
+            {step === "extract" && (
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 text-sm">
+                  <span className="chip chip-draft">{category}</span>
+                  <span className="text-on-surface-variant">
+                    Run extraction with the defined parameters.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={runExtract}
+                  disabled={extracting}
+                  className="btn-primary py-2 px-5"
+                >
+                  {extracting ? "Importing & Extracting…" : "Import and Extract"}
+                </button>
+                {extractResult && (
+                  <div className="rounded-lg border border-green-400/40 bg-green-50 px-3 py-2 text-sm text-green-700">
+                    Extraction complete — {extractResult.suggestions_count} suggestions · {extractResult.entities} layers
+                  </div>
+                )}
+              </div>
+            )}
             {dropError && (
               <div className="flex items-center gap-2 rounded-lg border border-error/40 bg-error/10 px-3 py-2 text-sm text-error">
                 <span className="font-medium">{dropError}</span>

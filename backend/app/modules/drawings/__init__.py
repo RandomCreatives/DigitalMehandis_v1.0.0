@@ -22,7 +22,8 @@ from app.db.models_phase3 import (
 )
 from app.schemas.drawing import (
     DrawingOut, DXFLayerOut, DXFBlockOut, DXFLayerUpdate,
-    DXFBlockUpdate, ConversionRequest, QuantitySuggestionOut, QuantitySuggestionReview
+    DXFBlockUpdate, ConversionRequest, DrawingMetadataUpdate,
+    QuantitySuggestionOut, QuantitySuggestionReview
 )
 from app.dependencies import get_current_user
 from app.core.config import get_settings
@@ -161,6 +162,7 @@ async def upload_drawing(
     metadata: str | None = Form(default=None),
     category: str = Query(default="ARCHITECTURAL"),
     discipline: str = Query(default="ARCHITECTURAL"),
+    auto_process: bool = Query(default=True),
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -186,21 +188,29 @@ async def upload_drawing(
     await db.commit()
     await db.refresh(drawing)
 
-    background_tasks.add_task(
-        process_drawing_task,
-        project_id,
-        drawing.id,
-        meta["file_path"],
-        discipline,
-        is_dxf,
-        is_dwg
-    )
+    if auto_process:
+        background_tasks.add_task(
+            process_drawing_task,
+            project_id,
+            drawing.id,
+            meta["file_path"],
+            discipline,
+            is_dxf,
+            is_dwg
+        )
+        message = "Drawing uploaded and analysis started in background (Beta)."
+    else:
+        # Store-only upload: the file is saved but not extracted yet. The
+        # caller defines parameters and triggers extraction separately
+        # (POST /extract). Lets the upload happen before parameters are known.
+        message = "Drawing uploaded. Define parameters, then import & extract."
 
     return {
         "drawing": DrawingOut.model_validate(drawing),
         "is_dxf": is_dxf,
         "is_dwg": is_dwg,
-        "message": "Drawing uploaded and analysis started in background (Beta).",
+        "auto_process": auto_process,
+        "message": message,
     }
 
 
@@ -542,6 +552,70 @@ async def process_drawing_to_suggestions(
     multipliers = payload.model_dump()
     count = await ConversionService.process_drawing_to_suggestions(project_id, drawing_id, db, multipliers)
     return {"message": f"Successfully generated {count} suggestions.", "count": count}
+
+@router.put("/projects/{project_id}/drawings/{drawing_id}/metadata", response_model=DrawingOut)
+async def set_drawing_metadata(
+    project_id: UUID,
+    drawing_id: UUID,
+    payload: DrawingMetadataUpdate,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Save the Dev Concepts parameters (Define Parameter step).
+
+    Persisted on the drawing so the later Import & Extract runs the
+    metadata-aware takeoff with exactly what the QS defined.
+    """
+    await _get_project(project_id, user, db)
+    drawing = await _get_drawing(drawing_id, project_id, db)
+    drawing.upload_metadata = payload.upload_metadata
+    await db.commit()
+    await db.refresh(drawing)
+    return drawing
+
+@router.post("/projects/{project_id}/drawings/{drawing_id}/extract")
+async def extract_drawing(
+    project_id: UUID,
+    drawing_id: UUID,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Import & Extract: run the full extraction pipeline on demand.
+
+    Used by the upload flow where the file is stored first (auto_process=
+    false) and extraction is triggered after parameters are defined. DWG
+    files are converted to DXF first (reusing a previous conversion when
+    available), then run through the same pipeline as a DXF upload.
+    """
+    await _get_project(project_id, user, db)
+    drawing = await _get_drawing(drawing_id, project_id, db)
+
+    effective = _materialize_drawing_file(drawing)
+    if not effective:
+        raise HTTPException(status_code=422, detail="Drawing file is not available on disk. Please re-upload the file.")
+
+    try:
+        if (drawing.filename or "").lower().endswith(".dwg"):
+            dxf_path = await _ensure_dwg_converted(drawing, db)
+        else:
+            dxf_path = effective
+        discipline = (drawing.category or "ARCHITECTURAL").lower()
+        result = await ExtractionService.extract_from_drawing(
+            project_id=project_id,
+            drawing_id=drawing_id,
+            file_path=dxf_path,
+            discipline=discipline,
+            is_dxf=not (drawing.filename or "").lower().endswith(".pdf"),
+            db=db,
+        )
+    except DwgConversionError as e:
+        raise HTTPException(status_code=422, detail=e.message) from None
+
+    return {
+        "message": f"Extraction complete: {result.get('suggestions_count', 0)} suggestions generated.",
+        "suggestions_count": result.get("suggestions_count", 0),
+        "entities": result.get("canvas_json", {}).get("layers", {}) if isinstance(result.get("canvas_json"), dict) else {},
+    }
 
 @router.post("/projects/{project_id}/drawings/{drawing_id}/extract-bbs")
 async def extract_bbs(
