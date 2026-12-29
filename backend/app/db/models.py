@@ -98,6 +98,12 @@ class Drawing(Base):
     # geometry rules, defaults and layer map — what the QS prepared, so the
     # system knows what it is looking at before extracting.
     upload_metadata: Mapped[dict | None] = mapped_column(json_type())
+    # DWG→DXF conversion (GNU libredwg): path of the DXF produced from this
+    # DWG, the outcome of the last conversion attempt, and any actionable
+    # error (e.g. DWG R2021 unsupported). Re-processing reuses the DXF.
+    converted_dxf_path: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    conversion_status: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    conversion_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
 
     project: Mapped["Project"] = relationship("Project", back_populates="drawings")

@@ -142,6 +142,15 @@ export default function DrawingsPage() {
         const { data } = await api.get(
           `/projects/${projectId}/drawings/${drawingId}/analysis-status`
         );
+        if (data.conversion_status === "failed") {
+          // DWG→DXF conversion failed (e.g. DWG R2021 unsupported, converter
+          // missing). The file is stored and viewable; surface the reason.
+          patchUpload(key, {
+            status: "error",
+            error: data.conversion_error || "DWG→DXF conversion failed. The file is stored — you can open it in the viewer.",
+          });
+          return;
+        }
         if (data.status === "COMPLETED") {
           patchUpload(key, {
             status: "done",
@@ -196,11 +205,15 @@ export default function DrawingsPage() {
       const drawingId = data?.drawing?.id as string | undefined;
       patchUpload(item.key, { progress: 100, drawingId });
       await load();
-      if (item.ext === "dwg" || !drawingId) {
-        // DWG: no server processing phase — ready for the viewer immediately.
-        patchUpload(item.key, { status: "done", detail: "Ready — parsed in your browser when opened" });
+      if (!drawingId) {
+        patchUpload(item.key, { status: "done", detail: "Uploaded — processing in the background" });
       } else {
-        patchUpload(item.key, { status: "processing", detail: "Processing drawing data…" });
+        // DXF and DWG both run the server-side extraction pipeline. DWG is
+        // first converted to DXF (GNU libredwg) before extraction.
+        patchUpload(item.key, {
+          status: "processing",
+          detail: item.ext === "dwg" ? "Converting DWG → DXF, then processing drawing data…" : "Processing drawing data…",
+        });
         void pollProcessing(item.key, drawingId);
       }
     } catch (err: any) {

@@ -3,7 +3,7 @@ FROM python:3.11-slim
 WORKDIR /app
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    libpq-dev gcc && rm -rf /var/lib/apt/lists/*
+    libpq-dev gcc libredwg-tools && rm -rf /var/lib/apt/lists/*
 
 # Local/Docker development image: install the dev set too (migrations,
 # tests). The Vercel deployment installs only requirements.txt (runtime)
