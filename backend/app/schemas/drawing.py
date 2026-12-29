@@ -27,6 +27,14 @@ class DrawingUpdate(BaseModel):
     user_notes: str | None = None
     scale: str | None = None
 
+class DrawingMetadataUpdate(BaseModel):
+    """Dev Concepts parameters captured at the Define Parameter step.
+
+    Storing them on the drawing lets extraction run later (Import & Extract)
+    with the same metadata-aware takeoff as an auto-processed upload.
+    """
+    upload_metadata: dict | None = None
+
 class DXFLayerOut(BaseModel):
     id: UUID
     layer_name: str
