@@ -134,6 +134,17 @@ class ConversionService:
         # 1. Get drawing + its upload dialogue metadata
         drawing_res = await db.execute(select(Drawing).where(Drawing.id == drawing_id))
         drawing = drawing_res.scalar_one()
+
+        # Clear any existing suggestions for this drawing so re-processing
+        # (manual /process, or a re-run) regenerates cleanly instead of
+        # appending duplicates. On a fresh upload this is a no-op.
+        stale = await db.execute(
+            select(QuantitySuggestion).where(QuantitySuggestion.drawing_id == drawing_id)
+        )
+        for s in stale.scalars().all():
+            await db.delete(s)
+        await db.flush()
+
         meta = _metadata(drawing)
         geo_rules = _geometry_rules(meta)
         level = _level(meta)
