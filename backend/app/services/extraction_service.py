@@ -11,6 +11,7 @@ from app.utils.pdf_processor import PDFProcessor
 from app.utils.dxf_parser import DXFEntityExtractor
 from app.services.federation_engine import FederationEngine, Discipline
 from app.services.classification_service import ClassificationService
+from app.services.conversion_service import ConversionService
 from app.db.models_phase3 import DXFEntity, DXFLayer, DXFBlock, DXFAnalysisJob, QuantitySuggestion
 from app.db.models import Drawing
 
@@ -111,37 +112,49 @@ class ExtractionService:
                 canvas_json = processor.pdf_to_canvas_json(file_path, page_number=1)
                 extracted_data = ExtractionService._layout_to_extracted_data(layout)
 
-            # Generate Federation Suggestions
-            engine = FederationEngine(str(project_id))
-            engine.add_from_drawing(str(drawing_id), disc_enum, extracted_data)
-            suggestions = engine.get_suggestions()
-
-            # Persist Suggestions
-            for s in suggestions:
-                db.add(QuantitySuggestion(
-                    project_id=project_id,
-                    drawing_id=drawing_id,
-                    discipline=s.discipline,
-                    task_key="PENDING",
-                    task_label=s.element_category,
-                    raw_value=s.value,
-                    final_value=s.value,
-                    unit=s.unit,
-                    multiplier=1.0,
-                    source_layer=s.source_layer,
-                    confidence=s.confidence,
-                    status="PENDING",
-                ))
+            # Generate quantity suggestions.
+            # DXF: metadata-aware ConversionService — reads the Dev Concepts
+            # dialogue (upload_metadata) and applies clear height, units, scale,
+            # wall thickness, deduction rule, boq_location and standard to shape
+            # the quantities (PR #93). This is the source of takeoff quantities
+            # for DXF drawings.
+            # PDF: legacy federated suggestions from the extracted layout. PDFs
+            # have no DXF entities/layers to convert through the ConversionService,
+            # so the keyword/layout-based FederationEngine stays in charge here.
+            if is_dxf:
+                suggestions_count = await ConversionService.process_drawing_to_suggestions(
+                    project_id, drawing_id, db
+                )
+            else:
+                engine = FederationEngine(str(project_id))
+                engine.add_from_drawing(str(drawing_id), disc_enum, extracted_data)
+                suggestions = engine.get_suggestions()
+                for s in suggestions:
+                    db.add(QuantitySuggestion(
+                        project_id=project_id,
+                        drawing_id=drawing_id,
+                        discipline=s.discipline,
+                        task_key="PENDING",
+                        task_label=s.element_category,
+                        raw_value=s.value,
+                        final_value=s.value,
+                        unit=s.unit,
+                        multiplier=1.0,
+                        source_layer=s.source_layer,
+                        confidence=s.confidence,
+                        status="PENDING",
+                    ))
+                suggestions_count = len(suggestions)
 
             job.status = "COMPLETED"
             job.completed_at = datetime.now(timezone.utc)
-            job.suggestions_generated = len(suggestions)
+            job.suggestions_generated = suggestions_count
 
             await db.commit()
 
             return {
                 "canvas_json": canvas_json,
-                "suggestions_count": len(suggestions),
+                "suggestions_count": suggestions_count,
                 "units_info": units_info
             }
 
