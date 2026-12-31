@@ -43,11 +43,12 @@ AutoCAD). This failure is recorded on the drawing, never silently ignored.
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `DWG2DXF_BIN` | `dwg2dxf` | Path to the `dwg2dxf` executable (resolved on PATH if bare) |
+| `DWG2DXF_BIN` | unset | Path to the `dwg2dxf` executable. When unset, the service resolves, in order: a binary bundled with the deployment at `backend/bin/dwg2dxf`, then `dwg2dxf` on PATH |
 | `DWG2DXF_TIMEOUT_SECONDS` | `180` | Hard timeout for the conversion subprocess |
 
-If the binary is missing, conversion fails with a message naming the fix
-(`apt-get install libredwg-tools` or point `DWG2DXF_BIN` at the executable).
+If the binary is missing everywhere, conversion fails with a message naming
+the fix (`apt-get install libredwg-tools` or point `DWG2DXF_BIN` at the
+executable).
 
 ## Deployment
 
@@ -55,21 +56,45 @@ If the binary is missing, conversion fails with a message naming the fix
 
 The backend `Dockerfile` installs **`libredwg-tools`** via apt, which provides
 `dwg2dxf` (and `dxf2dwg`). Nothing else to configure: `dwg2dxf` is on PATH and
-`DWG2DXF_BIN` defaults to it. Build the image and the converter works out of
-the box.
+the converter resolves it. Build the image and the converter works out of the
+box.
 
-### Vercel serverless (degraded)
+### Vercel serverless
 
-The Vercel deployment installs only `requirements.txt` (runtime) to stay under
-the serverless bundle-size limit, and its filesystem is ephemeral/read-only
-outside `/tmp`. A native libredwg binary is not practical there, so:
+System packages installed at build time do **not** persist to the serverless
+runtime (functions are packaged for AWS Lambda), so `apt-get install
+libredwg-tools` at build time does not help. Instead, a **static `dwg2dxf`
+binary is bundled in the repository at `backend/bin/dwg2dxf`** and shipped
+with the deployment (it is not excluded by `vercel.json`). The converter
+service resolves it automatically (`DWG2DXF_BIN` → bundled binary → PATH), so
+DWG conversion works on Vercel with no extra configuration.
 
-- DWG conversion will fail with a clear error, recorded on the drawing
-  (`conversion_status=failed`) — the upload itself still succeeds and the file
-  remains viewable in the browser (the WASM viewer already renders DWG).
-- If DWG auto-quantities are needed on Vercel, either deploy the backend as a
-  container (the `docker-compose.yml` path) or run a sidecar/worker service
-  that performs the conversion and writes the DXF back.
+The bundled binary is a fully static Linux x86_64 build of GNU libredwg
+(`dwg2dxf`), built from the upstream source with `-Os` and
+`--gc-sections` to keep the size bounded (~24 MB stripped; build with
+`-O1`/`-O3` and no gc-sections yields a ~60 MB binary). Rebuild it with:
+
+```bash
+git clone https://github.com/LibreDWG/libredwg
+cd libredwg && git submodule update --init --recursive
+cmake -S . -B build \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_C_FLAGS_RELEASE="-Os -DNDEBUG -ffunction-sections -fdata-sections" \
+  -DCMAKE_EXE_LINKER_FLAGS="-static -Wl,--gc-sections" \
+  -DBUILD_SHARED_LIBS=OFF -DENABLE_LTO=OFF -DDISABLE_WERROR=ON \
+  -DBUILD_TESTING=OFF
+cmake --build build --target dwg2dxf -j 1
+strip --strip-unneeded build/dwg2dxf
+cp build/dwg2dxf backend/bin/dwg2dxf
+chmod +x backend/bin/dwg2dxf
+```
+
+(A 4 GB+ swap file is recommended when compiling — `encode2.c` is a single
+translation unit that needs more than 4 GB of compiler memory at `-O1`+.)
+
+Note: the bundle is a Linux x86_64 static binary; if a deployment target
+runs arm64, rebuild (or cross-compile) for that architecture and replace the
+bundled file.
 
 ## Testing
 
@@ -91,8 +116,11 @@ without libredwg still exercises the full pipeline via the fake binary.
 
 ## Troubleshooting
 
-- **"DWG→DXF converter not found"** — install `libredwg-tools` on the host, or
-  set `DWG2DXF_BIN` to the absolute path of `dwg2dxf`.
+- **"DWG→DXF converter not found"** — on Docker/VM, install `libredwg-tools`
+  on the host, or set `DWG2DXF_BIN` to the absolute path of `dwg2dxf`. On
+  Vercel, the binary is bundled at `backend/bin/dwg2dxf`; if it is missing
+  from the checkout, rebuild it (see the Vercel section above) or set
+  `DWG2DXF_BIN` explicitly.
 - **"DWG R2021 is not supported"** — the file was saved with AutoCAD 2021+.
   Convert a copy to R2018 (ODA File Converter) and re-upload/re-process.
 - **"timed out"** — large/corrupt files; raise `DWG2DXF_TIMEOUT_SECONDS` or

@@ -15,8 +15,11 @@ drawing row (``conversion_status`` / ``conversion_error``) so it never
 looks like a silent success.
 
 Operational notes:
-- The converter binary is located via the ``DWG2DXF_BIN`` env var
-  (default ``dwg2dxf``, resolved on PATH).
+- The converter binary is located, in order: the ``DWG2DXF_BIN`` env var,
+  then a binary bundled with the deployment at ``backend/bin/dwg2dxf``
+  (shipped so DWG conversion also works on serverless hosts such as
+  Vercel, where system packages installed at build time do not persist
+  to the runtime), then ``dwg2dxf`` resolved on PATH.
 - Conversion runs as a short-lived subprocess with a hard timeout
   (``DWG2DXF_TIMEOUT_SECONDS``, default 180) so a stuck/corrupt file can
   never hang the background upload task.
@@ -59,11 +62,27 @@ class DwgConverterService:
 
     @staticmethod
     def binary_path() -> str:
-        return os.getenv("DWG2DXF_BIN", "dwg2dxf")
+        """Resolve the ``dwg2dxf`` executable.
+
+        Order: ``DWG2DXF_BIN`` env var → bundled binary
+        (``backend/bin/dwg2dxf``, shipped with the deployment so DWG
+        conversion works on serverless hosts where system packages do
+        not persist) → ``dwg2dxf`` resolved on PATH.
+        """
+        env_path = os.getenv("DWG2DXF_BIN")
+        if env_path:
+            return env_path
+        bundled = Path(__file__).resolve().parents[2] / "bin" / "dwg2dxf"
+        if bundled.is_file() and os.access(bundled, os.X_OK):
+            return str(bundled)
+        return "dwg2dxf"
 
     @staticmethod
     def is_available() -> bool:
-        return shutil.which(DwgConverterService.binary_path()) is not None
+        binary = DwgConverterService.binary_path()
+        if os.path.isabs(binary):
+            return os.path.isfile(binary) and os.access(binary, os.X_OK)
+        return shutil.which(binary) is not None
 
     @staticmethod
     def timeout_seconds() -> float:
@@ -102,6 +121,9 @@ class DwgConverterService:
                 cmd,
                 capture_output=True,
                 text=True,
+                # libredwg can emit non-UTF8 bytes on stderr (binary
+                # payloads, locale-specific output); never crash on them.
+                errors="replace",
                 timeout=DwgConverterService.timeout_seconds(),
             )
         except FileNotFoundError:
