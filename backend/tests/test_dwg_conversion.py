@@ -160,6 +160,28 @@ async def test_convert_missing_binary(tmp_path, monkeypatch):
     assert "libredwg" in exc.value.message.lower()
 
 
+def test_binary_path_env_var_takes_precedence(tmp_path, monkeypatch):
+    """DWG2DXF_BIN always wins, even when a bundled binary exists."""
+    fake = _write_fake(tmp_path, FAKE_DWG2DXF)
+    monkeypatch.setenv("DWG2DXF_BIN", fake)
+    assert DwgConverterService.binary_path() == fake
+
+
+def test_binary_path_prefers_bundled_binary(monkeypatch):
+    """Without DWG2DXF_BIN, the deployment-bundled binary is resolved.
+
+    This is what makes DWG conversion work on serverless hosts (Vercel),
+    where system packages installed at build time do not persist to the
+    runtime and ``dwg2dxf`` is not on PATH.
+    """
+    monkeypatch.delenv("DWG2DXF_BIN", raising=False)
+    bundled = Path(__file__).resolve().parents[1] / "bin" / "dwg2dxf"
+    if not bundled.is_file():
+        pytest.skip("bundled dwg2dxf binary not present in this checkout")
+    assert DwgConverterService.binary_path() == str(bundled)
+    assert DwgConverterService.is_available()
+
+
 # ── Upload wiring: process_drawing_task(is_dwg=True) ─────────────────────
 
 @pytest.mark.asyncio
